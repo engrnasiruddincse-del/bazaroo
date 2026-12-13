@@ -1,0 +1,105 @@
+import '../../core/constants/app_constants.dart';
+import '../models/review.dart';
+import '../models/seller.dart';
+import 'mock_images.dart';
+
+// ---------------------------------------------------------------------------
+// DEMO SELLERS
+// The latitude/longitude below are MOCK DEMO COORDINATES placed near real
+// localities so nearby-search can be demonstrated. They do not represent any
+// real person's location and are never shown as the user's own position.
+// ---------------------------------------------------------------------------
+
+final _now = DateTime.now();
+DateTime _ago(int days) => _now.subtract(Duration(days: days));
+
+final mockSellers = <Seller>[
+  Seller(id: AppConstants.currentUserId, name: 'আপনার দোকান', phone: '01700000000',
+      avatarUrl: Img.avatar(12), rating: 4.6, reviewCount: 18, division: 'ঢাকা',
+      district: 'ঢাকা', upazila: 'মিরপুর', area: 'মিরপুর-১০',
+      latitude: 23.8069, longitude: 90.3687, joinedAt: _ago(220), isVerified: true,
+      totalSales: 64, businessType: 'ব্যক্তিগত বিক্রেতা'),
+  Seller(id: 's1', name: 'রহিম মিয়া', phone: '01711234567', avatarUrl: Img.avatar(59),
+      rating: 4.8, reviewCount: 126, division: 'ঢাকা', district: 'ঢাকা', upazila: 'সাভার',
+      area: 'ভাকুর্তা', latitude: 23.7905, longitude: 90.2580, joinedAt: _ago(540),
+      isVerified: true, totalSales: 412, businessType: 'কৃষক',
+      bio: 'নিজের জমিতে বিষমুক্ত সবজি চাষ করি। ২০ বছরের অভিজ্ঞতা।'),
+  Seller(id: 's2', name: 'ফাতেমা বেগম', phone: '01812345678', avatarUrl: Img.avatar(45),
+      rating: 4.9, reviewCount: 88, division: 'ঢাকা', district: 'ঢাকা', upazila: 'মোহাম্মদপুর',
+      area: 'বছিলা', latitude: 23.7531, longitude: 90.3487, joinedAt: _ago(300),
+      isVerified: true, totalSales: 230, businessType: 'গৃহিণী উদ্যোক্তা',
+      bio: 'ঘরে তৈরি পিঠা, আচার আর নকশিকাঁথা। অর্ডার পেলে যত্ন করে বানাই।'),
+  Seller(id: 's3', name: 'করিম পোল্ট্রি ফার্ম', phone: '01913456789', avatarUrl: Img.avatar(53),
+      rating: 4.5, reviewCount: 64, division: 'ঢাকা', district: 'গাজীপুর', upazila: 'শ্রীপুর',
+      area: 'মাওনা', latitude: 24.2167, longitude: 90.3833, joinedAt: _ago(410),
+      totalSales: 520, businessType: 'খামারি',
+      bio: 'দেশি ও সোনালি মুরগি, হাঁস আর টাটকা ডিম।'),
+  Seller(id: 's4', name: 'পদ্মা মৎস্য ভান্ডার', phone: '01614567890', avatarUrl: Img.avatar(60),
+      rating: 4.7, reviewCount: 152, division: 'চট্টগ্রাম', district: 'চাঁদপুর', upazila: 'চাঁদপুর সদর',
+      area: 'বড় স্টেশন', latitude: 23.2321, longitude: 90.6631, joinedAt: _ago(700),
+      isVerified: true, totalSales: 980, businessType: 'মৎস্যজীবী',
+      bio: 'পদ্মা-মেঘনার টাটকা ইলিশ, সরাসরি ঘাট থেকে।'),
+  Seller(id: 's5', name: 'আমের রাজ্য রাজশাহী', phone: '01515678901', avatarUrl: Img.avatar(14),
+      rating: 4.8, reviewCount: 203, division: 'রাজশাহী', district: 'রাজশাহী', upazila: 'বাঘা',
+      area: 'আড়ানী', latitude: 24.2333, longitude: 88.8167, joinedAt: _ago(800),
+      isVerified: true, totalSales: 1500, businessType: 'বাগান মালিক'),
+  Seller(id: 's6', name: 'আব্দুল জব্বার', phone: '01716789012', avatarUrl: Img.avatar(68),
+      rating: 4.4, reviewCount: 41, division: 'রাজশাহী', district: 'বগুড়া', upazila: 'শিবগঞ্জ',
+      area: 'মহাস্থান', latitude: 24.9616, longitude: 89.3423, joinedAt: _ago(260),
+      totalSales: 75, businessType: 'খামারি', bio: 'দেশি জাতের গরু ও ছাগল লালন-পালন করি।'),
+  Seller(id: 's7', name: 'সিলেট চা ও মধু ঘর', phone: '01817890123', avatarUrl: Img.avatar(33),
+      rating: 4.6, reviewCount: 77, division: 'সিলেট', district: 'মৌলভীবাজার', upazila: 'শ্রীমঙ্গল',
+      area: 'ভানুগাছ রোড', latitude: 24.3065, longitude: 91.7296, joinedAt: _ago(390),
+      totalSales: 310, businessType: 'দোকানদার'),
+  Seller(id: 's8', name: 'সুন্দরবন চিংড়ি খামার', phone: '01918901234', avatarUrl: Img.avatar(51),
+      rating: 4.3, reviewCount: 39, division: 'খুলনা', district: 'সাতক্ষীরা', upazila: 'শ্যামনগর',
+      area: 'মুন্সিগঞ্জ', latitude: 22.2775, longitude: 89.1870, joinedAt: _ago(150),
+      totalSales: 140, businessType: 'মৎস্যজীবী'),
+  Seller(id: 's9', name: 'মিরপুর টেক শপ', phone: '01619012345', avatarUrl: Img.avatar(15),
+      rating: 4.2, reviewCount: 58, division: 'ঢাকা', district: 'ঢাকা', upazila: 'মিরপুর',
+      area: 'মিরপুর-১', latitude: 23.7956, longitude: 90.3537, joinedAt: _ago(180),
+      totalSales: 205, businessType: 'দোকানদার'),
+  Seller(id: 's10', name: 'জামদানি কুটির', phone: '01520123456', avatarUrl: Img.avatar(47),
+      rating: 4.9, reviewCount: 94, division: 'ঢাকা', district: 'নারায়ণগঞ্জ', upazila: 'রূপগঞ্জ',
+      area: 'তারাব', latitude: 23.7206, longitude: 90.5213, joinedAt: _ago(620),
+      isVerified: true, totalSales: 340, businessType: 'তাঁতি'),
+  Seller(id: 's11', name: 'উত্তরা ফার্নিচার', phone: '01721234560', avatarUrl: Img.avatar(57),
+      rating: 4.1, reviewCount: 23, division: 'ঢাকা', district: 'ঢাকা', upazila: 'উত্তরা',
+      area: 'সেক্টর ১০', latitude: 23.8759, longitude: 90.3795, joinedAt: _ago(120),
+      totalSales: 46, businessType: 'দোকানদার'),
+  Seller(id: 's12', name: 'দিনাজপুর চাল আড়ত', phone: '01822345601', avatarUrl: Img.avatar(52),
+      rating: 4.6, reviewCount: 71, division: 'রংপুর', district: 'দিনাজপুর', upazila: 'বিরল',
+      area: 'ধামইর', latitude: 25.6279, longitude: 88.5476, joinedAt: _ago(480),
+      totalSales: 610, businessType: 'আড়তদার'),
+  Seller(id: 's13', name: 'ময়মনসিংহ দুগ্ধ খামার', phone: '01923456012', avatarUrl: Img.avatar(11),
+      rating: 4.5, reviewCount: 49, division: 'ময়মনসিংহ', district: 'ময়মনসিংহ', upazila: 'ত্রিশাল',
+      area: 'ধানীখোলা', latitude: 24.5820, longitude: 90.3920, joinedAt: _ago(330),
+      totalSales: 260, businessType: 'খামারি'),
+  Seller(id: 's14', name: 'কক্সবাজার শুঁটকি ঘর', phone: '01624567013', avatarUrl: Img.avatar(18),
+      rating: 4.4, reviewCount: 66, division: 'চট্টগ্রাম', district: 'কক্সবাজার', upazila: 'কক্সবাজার সদর',
+      area: 'নাজিরারটেক', latitude: 21.4590, longitude: 91.9690, joinedAt: _ago(510),
+      totalSales: 290, businessType: 'ব্যবসায়ী'),
+  Seller(id: 's15', name: 'কেরানীগঞ্জ মুদি বাজার', phone: '01725678014', avatarUrl: Img.avatar(65),
+      rating: 4.0, reviewCount: 31, division: 'ঢাকা', district: 'ঢাকা', upazila: 'কেরানীগঞ্জ',
+      area: 'জিনজিরা', latitude: 23.7105, longitude: 90.4029, joinedAt: _ago(90),
+      totalSales: 120, businessType: 'দোকানদার'),
+];
+
+final mockReviews = <Review>[
+  Review(id: 'r1', sellerId: 's1', reviewerName: 'নাসরিন আক্তার', rating: 5,
+      comment: 'সবজি একদম টাটকা, সময়মতো পেয়েছি।', createdAt: _ago(3)),
+  Review(id: 'r2', sellerId: 's1', reviewerName: 'মাহবুব হাসান', rating: 4.5,
+      comment: 'দাম ন্যায্য, আবার কিনব।', createdAt: _ago(12)),
+  Review(id: 'r3', sellerId: 's2', reviewerName: 'তানিয়া রহমান', rating: 5,
+      comment: 'পিঠার স্বাদ মায়ের হাতের মতো!', createdAt: _ago(5)),
+  Review(id: 'r4', sellerId: 's4', reviewerName: 'সাইফুল ইসলাম', rating: 5,
+      comment: 'ইলিশ খুব ভালো ছিল, বরফ দিয়ে প্যাক করে পাঠিয়েছে।', createdAt: _ago(7)),
+  Review(id: 'r5', sellerId: 's5', reviewerName: 'রুবিনা ইয়াসমিন', rating: 4.5,
+      comment: 'আম মিষ্টি ও কার্বাইডমুক্ত।', createdAt: _ago(20)),
+  Review(id: 'r6', sellerId: 's3', reviewerName: 'জাহিদ হোসেন', rating: 4,
+      comment: 'মুরগি সুস্থ ছিল, ডেলিভারি একটু দেরি হয়েছে।', createdAt: _ago(9)),
+  Review(id: 'r7', sellerId: AppConstants.currentUserId, reviewerName: 'শাহানা পারভীন', rating: 5,
+      comment: 'বিক্রেতা খুব আন্তরিক।', createdAt: _ago(4)),
+  Review(id: 'r8', sellerId: 's10', reviewerName: 'ফারহানা কবির', rating: 5,
+      comment: 'আসল জামদানি, বুনন অসাধারণ।', createdAt: _ago(15)),
+];

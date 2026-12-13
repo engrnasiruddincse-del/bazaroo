@@ -1,0 +1,201 @@
+import 'package:material_ui/material_ui.dart';
+
+enum OrderStatus {
+  pending,
+  confirmed,
+  preparing,
+  readyForPickup,
+  shipped,
+  delivered,
+  cancelled,
+}
+
+extension OrderStatusX on OrderStatus {
+  String get label => switch (this) {
+        OrderStatus.pending => 'অপেক্ষমাণ',
+        OrderStatus.confirmed => 'নিশ্চিত হয়েছে',
+        OrderStatus.preparing => 'প্রস্তুত হচ্ছে',
+        OrderStatus.readyForPickup => 'সংগ্রহের জন্য প্রস্তুত',
+        OrderStatus.shipped => 'পাঠানো হয়েছে',
+        OrderStatus.delivered => 'ডেলিভারি সম্পন্ন',
+        OrderStatus.cancelled => 'বাতিল হয়েছে',
+      };
+
+  Color get color => switch (this) {
+        OrderStatus.pending => const Color(0xFFEA8A0C),
+        OrderStatus.confirmed => const Color(0xFF2563EB),
+        OrderStatus.preparing => const Color(0xFF7C3AED),
+        OrderStatus.readyForPickup => const Color(0xFF0891B2),
+        OrderStatus.shipped => const Color(0xFF0D9488),
+        OrderStatus.delivered => const Color(0xFF16A34A),
+        OrderStatus.cancelled => const Color(0xFFDC2626),
+      };
+
+  IconData get icon => switch (this) {
+        OrderStatus.pending => Icons.hourglass_top_rounded,
+        OrderStatus.confirmed => Icons.verified_rounded,
+        OrderStatus.preparing => Icons.inventory_2_rounded,
+        OrderStatus.readyForPickup => Icons.storefront_rounded,
+        OrderStatus.shipped => Icons.local_shipping_rounded,
+        OrderStatus.delivered => Icons.task_alt_rounded,
+        OrderStatus.cancelled => Icons.cancel_rounded,
+      };
+
+  bool get isOpen =>
+      this != OrderStatus.delivered && this != OrderStatus.cancelled;
+
+  /// Buyer may cancel only before the seller starts preparing.
+  bool get buyerCanCancel =>
+      this == OrderStatus.pending || this == OrderStatus.confirmed;
+
+  /// Next step in the normal flow (used by sellers).
+  OrderStatus? get next => switch (this) {
+        OrderStatus.pending => OrderStatus.confirmed,
+        OrderStatus.confirmed => OrderStatus.preparing,
+        OrderStatus.preparing => OrderStatus.readyForPickup,
+        OrderStatus.readyForPickup => OrderStatus.shipped,
+        OrderStatus.shipped => OrderStatus.delivered,
+        _ => null,
+      };
+}
+
+/// The normal fulfilment flow used to draw the timeline.
+const orderFlow = [
+  OrderStatus.pending,
+  OrderStatus.confirmed,
+  OrderStatus.preparing,
+  OrderStatus.readyForPickup,
+  OrderStatus.shipped,
+  OrderStatus.delivered,
+];
+
+class OrderEvent {
+  const OrderEvent(this.status, this.at);
+  final OrderStatus status;
+  final DateTime at;
+
+  Map<String, dynamic> toJson() =>
+      {'status': status.name, 'at': at.toIso8601String()};
+  factory OrderEvent.fromJson(Map<String, dynamic> j) => OrderEvent(
+        OrderStatus.values.byName(j['status'] as String),
+        DateTime.parse(j['at'] as String),
+      );
+}
+
+class Order {
+  const Order({
+    required this.id,
+    required this.productId,
+    required this.productName,
+    required this.productImage,
+    required this.unit,
+    required this.quantity,
+    required this.unitPrice,
+    required this.buyerId,
+    required this.buyerName,
+    required this.buyerPhone,
+    required this.sellerId,
+    required this.sellerName,
+    required this.status,
+    required this.createdAt,
+    required this.history,
+    required this.deliveryAddress,
+    this.deliveryFee = 0,
+    this.note = '',
+    this.paymentMethod = 'ক্যাশ অন ডেলিভারি',
+  });
+
+  final String id;
+  final String productId;
+  final String productName;
+  final String productImage;
+  final String unit;
+  final double quantity;
+  final double unitPrice;
+  final String buyerId;
+  final String buyerName;
+  final String buyerPhone;
+  final String sellerId;
+  final String sellerName;
+  final OrderStatus status;
+  final DateTime createdAt;
+  final List<OrderEvent> history;
+  final String deliveryAddress;
+  final double deliveryFee;
+  final String note;
+  final String paymentMethod;
+
+  double get subtotal => quantity * unitPrice;
+  double get total => subtotal + deliveryFee;
+
+  /// Short human-readable code, e.g. BZ-1042.
+  String get code => 'BZ-${id.replaceAll(RegExp(r'[^0-9]'), '').padLeft(4, '0')}';
+
+  Order copyWith({OrderStatus? status, List<OrderEvent>? history}) => Order(
+        id: id,
+        productId: productId,
+        productName: productName,
+        productImage: productImage,
+        unit: unit,
+        quantity: quantity,
+        unitPrice: unitPrice,
+        buyerId: buyerId,
+        buyerName: buyerName,
+        buyerPhone: buyerPhone,
+        sellerId: sellerId,
+        sellerName: sellerName,
+        status: status ?? this.status,
+        createdAt: createdAt,
+        history: history ?? this.history,
+        deliveryAddress: deliveryAddress,
+        deliveryFee: deliveryFee,
+        note: note,
+        paymentMethod: paymentMethod,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'productId': productId,
+        'productName': productName,
+        'productImage': productImage,
+        'unit': unit,
+        'quantity': quantity,
+        'unitPrice': unitPrice,
+        'buyerId': buyerId,
+        'buyerName': buyerName,
+        'buyerPhone': buyerPhone,
+        'sellerId': sellerId,
+        'sellerName': sellerName,
+        'status': status.name,
+        'createdAt': createdAt.toIso8601String(),
+        'history': history.map((e) => e.toJson()).toList(),
+        'deliveryAddress': deliveryAddress,
+        'deliveryFee': deliveryFee,
+        'note': note,
+        'paymentMethod': paymentMethod,
+      };
+
+  factory Order.fromJson(Map<String, dynamic> j) => Order(
+        id: j['id'] as String,
+        productId: j['productId'] as String,
+        productName: j['productName'] as String,
+        productImage: j['productImage'] as String? ?? '',
+        unit: j['unit'] as String,
+        quantity: (j['quantity'] as num).toDouble(),
+        unitPrice: (j['unitPrice'] as num).toDouble(),
+        buyerId: j['buyerId'] as String,
+        buyerName: j['buyerName'] as String,
+        buyerPhone: j['buyerPhone'] as String? ?? '',
+        sellerId: j['sellerId'] as String,
+        sellerName: j['sellerName'] as String,
+        status: OrderStatus.values.byName(j['status'] as String),
+        createdAt: DateTime.parse(j['createdAt'] as String),
+        history: (j['history'] as List)
+            .map((e) => OrderEvent.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        deliveryAddress: j['deliveryAddress'] as String? ?? '',
+        deliveryFee: (j['deliveryFee'] as num?)?.toDouble() ?? 0,
+        note: j['note'] as String? ?? '',
+        paymentMethod: j['paymentMethod'] as String? ?? 'ক্যাশ অন ডেলিভারি',
+      );
+}
