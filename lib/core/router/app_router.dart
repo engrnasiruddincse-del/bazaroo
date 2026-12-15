@@ -46,6 +46,9 @@ import '../../features/services/screens/transport_screen.dart';
 import '../../features/shell/main_shell.dart';
 import '../../features/splash/splash_screen.dart';
 import '../../features/weather/weather_screen.dart';
+import '../../features/work/earnings_screen.dart';
+import '../../features/work/trip_screens.dart';
+import '../../features/work/work_screen.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -157,6 +160,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/buyers', builder: (_, _) => const NearbyBuyersScreen()),
       GoRoute(
           path: '/helpers', builder: (_, _) => const FamilyHelpersScreen()),
+      GoRoute(path: '/work', builder: (_, _) => const WorkScreen()),
+      GoRoute(path: '/earnings', builder: (_, _) => const EarningsScreen()),
+      GoRoute(
+          path: '/book-trip',
+          builder: (_, s) =>
+              TripBookingScreen(vehicleId: s.uri.queryParameters['vehicle'])),
+      GoRoute(
+          path: '/trip/:id',
+          builder: (_, s) => TripScreen(id: s.pathParameters['id']!)),
       GoRoute(path: '/weather', builder: (_, _) => const WeatherScreen()),
       GoRoute(path: '/prices', builder: (_, _) => const PricesScreen()),
       GoRoute(

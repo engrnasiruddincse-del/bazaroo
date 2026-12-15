@@ -9,6 +9,8 @@ import '../../data/models/service.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../location/location_controller.dart';
 import '../notifications/notifications_controller.dart';
+import '../work/earnings.dart';
+import '../work/jobs_controller.dart';
 
 final serviceCategoriesProvider = FutureProvider<List<ServiceCategory>>(
     (ref) => ref.watch(serviceRepositoryProvider).fetchCategories());
@@ -88,7 +90,17 @@ class BookingsController extends AsyncNotifier<List<Booking>> {
   }
 
   Future<void> setStatus(Booking booking, BookingStatus status) async {
-    await _update(booking.copyWith(status: status));
+    if (status == BookingStatus.accepted &&
+        booking.kind == BusinessKind.service &&
+        booking.businessOwnerId == AppConstants.currentUserId) {
+      checkCanWork(earningsFrom(
+          await ref.read(jobsControllerProvider.future),
+          await future,
+          ref.read(paidCommissionProvider)));
+    }
+    await _update(booking.copyWith(
+        status: status,
+        doneAt: status == BookingStatus.done ? DateTime.now() : null));
     await _notify('${booking.businessName}: ${status.label(booking.kind)}',
         'বুকিংয়ের অবস্থা পরিবর্তন হয়েছে।');
   }

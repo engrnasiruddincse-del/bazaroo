@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/constants/commission.dart';
 import '../../../core/errors/app_failure.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/bn_format.dart';
@@ -12,8 +13,10 @@ import '../../../core/widgets/app_image.dart';
 import '../../../core/widgets/category_visuals.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/feedback.dart';
+import '../../../core/widgets/segmented_tabs.dart';
 import '../../../data/models/product.dart';
 import '../../authentication/auth_controller.dart';
+import '../../location/location_controller.dart';
 import '../../orders/orders_controller.dart';
 
 /// Opens the phone dialer with the number filled in; the user places the call.
@@ -146,6 +149,7 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
   late final _address = TextEditingController(
       text: ref.read(authControllerProvider)?.address ?? '');
   final _note = TextEditingController();
+  bool _pickup = false;
   bool _placing = false;
 
   @override
@@ -156,10 +160,11 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
   }
 
   double get _fee {
-    final userDistrict = ref.read(authControllerProvider)?.location?.district;
-    return userDistrict != null && userDistrict == widget.product.district
-        ? 60
-        : 120;
+    if (_pickup) return 0;
+    final district = ref.read(authControllerProvider)?.location?.district ??
+        ref.read(locationControllerProvider).location?.district;
+    return Pricing.deliveryFee(
+        sameDistrict: district != null && district == widget.product.district);
   }
 
   Future<void> _place() async {
@@ -169,7 +174,7 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
       final order = await ref.read(ordersControllerProvider.notifier).placeOrder(
             product: widget.product,
             quantity: _qty,
-            address: _address.text.trim(),
+            address: _pickup ? '' : _address.text.trim(),
             note: _note.text.trim(),
             deliveryFee: _fee,
           );
@@ -270,6 +275,16 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
               Text('মজুদ আছে: ${Bn.number(p.quantity)} ${p.unit}',
                   style: t.bodySmall),
               const SizedBox(height: 14),
+              SegmentedTabs(
+                labels: const ['হোম ডেলিভারি', 'নিজে নিয়ে আসব'],
+                index: _pickup ? 1 : 0,
+                onChanged: (i) => setState(() => _pickup = i == 1),
+              ),
+              const SizedBox(height: 12),
+              if (_pickup)
+                Text('বিক্রেতার কাছ থেকে নিজে নিয়ে আসবেন: ${p.sellerName}',
+                    style: t.bodyMedium)
+              else
               TextFormField(
                 controller: _address,
                 maxLines: 2,
@@ -299,7 +314,8 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
                 child: Column(
                   children: [
                     _SumRow('পণ্যের দাম', Bn.currency(subtotal)),
-                    _SumRow('ডেলিভারি চার্জ (আনুমানিক)', Bn.currency(_fee)),
+                    if (!_pickup)
+                      _SumRow('ডেলিভারি চার্জ', Bn.currency(_fee)),
                     const Divider(height: 18),
                     _SumRow('মোট', Bn.currency(subtotal + _fee), bold: true),
                     const SizedBox(height: 6),
@@ -308,7 +324,7 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
                         Icon(Icons.payments_outlined,
                             size: 18, color: AppColors.success),
                         SizedBox(width: 6),
-                        Text('পেমেন্ট: ক্যাশ অন ডেলিভারি'),
+                        Expanded(child: Text('পণ্য হাতে পেয়ে নগদ টাকা দেবেন')),
                       ],
                     ),
                   ],

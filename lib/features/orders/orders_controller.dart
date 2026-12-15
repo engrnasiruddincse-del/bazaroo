@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/constants/commission.dart';
 import '../../core/utils/bn_format.dart';
 import '../../data/models/app_notification.dart';
 import '../../data/models/order.dart';
@@ -10,6 +11,7 @@ import '../../data/repositories/repository_providers.dart';
 import '../authentication/auth_controller.dart';
 import '../notifications/notifications_controller.dart';
 import '../products/products_controller.dart';
+import '../work/jobs_controller.dart';
 
 class OrdersController extends AsyncNotifier<List<Order>> {
   OrderRepository get _repo => ref.read(orderRepositoryProvider);
@@ -83,6 +85,7 @@ class OrdersController extends AsyncNotifier<List<Order>> {
       createdAt: now,
       history: [OrderEvent(OrderStatus.pending, now)],
       deliveryAddress: 'বাজারের পাশে',
+      deliveryFee: Pricing.nearDelivery,
       note: 'এটি শেখার জন্য নমুনা অর্ডার।',
     ));
     state = AsyncData([saved, ..._current]);
@@ -93,6 +96,7 @@ class OrdersController extends AsyncNotifier<List<Order>> {
     state = AsyncData([
       for (final o in _current) o.id == orderId ? updated : o,
     ]);
+    await ref.read(jobsControllerProvider.notifier).orderChanged(updated);
     final isMine = updated.buyerId == AppConstants.currentUserId;
     await ref.read(notificationsControllerProvider.notifier).push(
           title: 'অর্ডারের অবস্থা: ${status.label}',

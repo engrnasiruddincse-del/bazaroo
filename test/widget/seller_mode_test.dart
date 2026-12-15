@@ -138,7 +138,7 @@ void main() {
     final card = find.byKey(ValueKey(sample().id));
     for (final (label, status) in const [
       ('পণ্য প্রস্তুত', OrderStatus.readyForPickup),
-      ('বিক্রি সম্পন্ন', OrderStatus.delivered),
+      ('নিজে পৌঁছে দিয়েছি', OrderStatus.delivered),
     ]) {
       final button = find.descendant(
           of: card, matching: find.widgetWithText(FilledButton, label));

@@ -125,6 +125,9 @@ class Order {
   final String note;
   final String paymentMethod;
 
+  /// Otherwise the buyer collects the goods.
+  bool get homeDelivery => deliveryFee > 0;
+
   double get subtotal => quantity * unitPrice;
   double get total => subtotal + deliveryFee;
 

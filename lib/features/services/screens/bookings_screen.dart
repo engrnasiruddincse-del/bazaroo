@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/constants/commission.dart';
 import '../../../core/errors/app_failure.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/bn_format.dart';
@@ -137,6 +138,10 @@ class _BookingCard extends ConsumerWidget {
           const SizedBox(height: 4),
           Text('মোট ${Bn.currency(b.total)} • নগদ',
               style: t.titleSmall?.copyWith(color: AppColors.primaryDark)),
+          if (asOwner && b.kind == BusinessKind.service)
+            Text(
+                'আপনি পাবেন ${Bn.currency(PaidWork.service.earningsOn(b.total))} • বাজারু ${Bn.currency(PaidWork.service.commissionOn(b.total))}',
+                style: t.bodyMedium),
           if (b.scheduledAt != null)
             Text('সময়: ${Bn.dateTime(b.scheduledAt!)}', style: t.bodySmall),
           Text('ঠিকানা: ${b.address}', style: t.bodySmall),

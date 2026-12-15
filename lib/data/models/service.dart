@@ -229,6 +229,7 @@ class Booking {
     this.deliveryFee = 0,
     this.note = '',
     this.rating,
+    this.doneAt,
   });
 
   final String id;
@@ -249,11 +250,12 @@ class Booking {
 
   /// Stars the customer gave once the work was done.
   final int? rating;
+  final DateTime? doneAt;
 
   double get subtotal => lines.fold(0, (s, l) => s + l.total);
   double get total => subtotal + deliveryFee;
 
-  Booking copyWith({BookingStatus? status, int? rating}) => Booking(
+  Booking copyWith({BookingStatus? status, int? rating, DateTime? doneAt}) => Booking(
         id: id,
         businessId: businessId,
         businessName: businessName,
@@ -270,6 +272,7 @@ class Booking {
         deliveryFee: deliveryFee,
         note: note,
         rating: rating ?? this.rating,
+        doneAt: doneAt ?? this.doneAt,
       );
 
   Map<String, dynamic> toJson() => {
@@ -289,6 +292,7 @@ class Booking {
         'deliveryFee': deliveryFee,
         'note': note,
         'rating': rating,
+        'doneAt': doneAt?.toIso8601String(),
       };
 
   factory Booking.fromJson(Map<String, dynamic> j) => Booking(
@@ -313,5 +317,8 @@ class Booking {
         deliveryFee: (j['deliveryFee'] as num?)?.toDouble() ?? 0,
         note: j['note'] as String? ?? '',
         rating: j['rating'] as int?,
+        doneAt: j['doneAt'] == null
+            ? null
+            : DateTime.parse(j['doneAt'] as String),
       );
 }

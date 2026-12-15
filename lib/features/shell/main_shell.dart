@@ -109,6 +109,8 @@ Future<void> _showAddSheet(BuildContext context) {
                   'ছবি ও দাম দিয়ে পণ্য প্রকাশ করুন', '/add-product'),
               (Icons.storefront_rounded, 'সেবা বা দোকান যোগ করুন',
                   'পার্লার, মেকানিক, মুদি দোকান, যেকোনো ব্যবসা', '/add-business'),
+              (Icons.two_wheeler_rounded, 'রাইডার বা চালক হোন',
+                  'পণ্য পৌঁছে দিয়ে বা গাড়ি চালিয়ে আয়', '/work'),
               (Icons.article_rounded, 'পোস্ট করুন',
                   'প্রশ্ন, পরামর্শ বা যা লাগবে', '/new-post'),
             ])

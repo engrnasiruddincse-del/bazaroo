@@ -10,6 +10,7 @@ import 'interfaces/catalog_repository.dart';
 import 'interfaces/chat_repository.dart';
 import 'interfaces/community_repository.dart';
 import 'interfaces/favorites_repository.dart';
+import 'interfaces/job_repository.dart';
 import 'interfaces/notification_repository.dart';
 import 'interfaces/order_repository.dart';
 import 'interfaces/product_repository.dart';
@@ -19,6 +20,7 @@ import 'mock/demo_auth_repository.dart';
 import 'mock/mock_catalog_repository.dart';
 import 'mock/mock_chat_repository.dart';
 import 'mock/mock_community_repository.dart';
+import 'mock/mock_job_repository.dart';
 import 'mock/mock_misc_repositories.dart';
 import 'mock/mock_order_repository.dart';
 import 'mock/mock_product_repository.dart';
@@ -86,6 +88,10 @@ final favoritesRepositoryProvider = Provider<FavoritesRepository>(
 
 final serviceRepositoryProvider = Provider<ServiceRepository>(
   (ref) => MockServiceRepository(ref.watch(localStorageProvider)),
+);
+
+final jobRepositoryProvider = Provider<JobRepository>(
+  (ref) => MockJobRepository(ref.watch(localStorageProvider)),
 );
 
 final communityRepositoryProvider = Provider<CommunityRepository>(

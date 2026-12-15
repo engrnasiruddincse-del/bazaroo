@@ -1,0 +1,173 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/constants/app_constants.dart';
+import '../../core/utils/bn_format.dart';
+import '../../data/mock_data/mock_jobs.dart';
+import '../../data/models/app_notification.dart';
+import '../../data/models/job.dart';
+import '../../data/models/order.dart';
+import '../../data/repositories/repository_providers.dart';
+import '../authentication/auth_controller.dart';
+import '../notifications/notifications_controller.dart';
+import '../orders/orders_controller.dart';
+import '../services/services_controller.dart';
+import 'earnings.dart';
+import 'worker_profile.dart';
+
+class JobsController extends AsyncNotifier<List<Job>> {
+  @override
+  Future<List<Job>> build() => ref.watch(jobRepositoryProvider).fetchJobs();
+
+  Future<Job> create(Job job) async {
+    await future;
+    final saved = await ref.read(jobRepositoryProvider).createJob(job);
+    state = AsyncData([saved, ...?state.asData?.value]);
+    return saved;
+  }
+
+  /// The current user takes an open job.
+  Future<void> accept(Job job) async {
+    checkCanWork(earningsFrom(
+        await future,
+        await ref.read(bookingsControllerProvider.future),
+        ref.read(paidCommissionProvider)));
+    final user = ref.read(authControllerProvider);
+    await _update(job.takenBy(
+        id: AppConstants.currentUserId,
+        name: user?.name ?? '',
+        phone: user?.phone ?? ''));
+  }
+
+  Future<void> release(Job job) => _update(job.released());
+
+  /// Moves a taken job one step on. Finishing a delivery finishes the order.
+  Future<void> advance(Job job) async {
+    final next = job.status.next;
+    if (next == null || job.status == JobStatus.open) return;
+    final done = next == JobStatus.done;
+    await _update(job.copyWith(
+        status: next, doneAt: done ? DateTime.now() : null));
+    if (!done || job.orderId == null) return;
+    final order = ref.read(orderByIdProvider(job.orderId!));
+    if (order != null && order.status.isOpen) {
+      await ref
+          .read(ordersControllerProvider.notifier)
+          .updateStatus(order.id, OrderStatus.delivered);
+    }
+  }
+
+  Future<void> cancel(Job job) =>
+      _update(job.copyWith(status: JobStatus.cancelled));
+
+  /// Demo only: a made-up worker takes the job or does the next step.
+  Future<void> demoStep(Job job) => job.status == JobStatus.open
+      ? _update(job.takenBy(
+          id: demoWorker.id, name: demoWorker.name, phone: demoWorker.phone))
+      : advance(job);
+
+  /// Keeps the delivery in step with its order.
+  Future<void> orderChanged(Order order) async {
+    if (!order.homeDelivery) return;
+    final job = (await future).where((j) => j.orderId == order.id).firstOrNull;
+    if (order.status == OrderStatus.readyForPickup && job == null) {
+      final user = ref.read(authControllerProvider);
+      await create(Job(
+        id: 'j${DateTime.now().microsecondsSinceEpoch}',
+        kind: JobKind.delivery,
+        title:
+            '${order.productName} × ${Bn.number(order.quantity)} ${order.unit}',
+        pickup: user?.address.isNotEmpty == true
+            ? user!.address
+            : order.sellerName,
+        dropoff: order.deliveryAddress,
+        price: order.deliveryFee,
+        goodsPrice: order.subtotal,
+        orderId: order.id,
+        customerId: order.buyerId,
+        customerName: order.buyerName,
+        customerPhone: order.buyerPhone,
+        sellerId: order.sellerId,
+        sellerName: order.sellerName,
+        sellerPhone: user?.phone ?? '',
+        createdAt: DateTime.now(),
+      ));
+    } else if (job != null &&
+        (order.status == OrderStatus.cancelled && job.status != JobStatus.done ||
+            // The seller carried it without a rider.
+            order.status == OrderStatus.delivered &&
+                job.status == JobStatus.open)) {
+      await cancel(job);
+    }
+  }
+
+  Future<void> _update(Job job) async {
+    final saved = await ref.read(jobRepositoryProvider).updateJob(job);
+    state = AsyncData([
+      for (final j in state.asData?.value ?? const <Job>[])
+        j.id == saved.id ? saved : j,
+    ]);
+    if (saved.customerId != AppConstants.currentUserId ||
+        saved.status == JobStatus.cancelled) {
+      return;
+    }
+    await ref.read(notificationsControllerProvider.notifier).push(
+          title: jobHeadline(saved),
+          body: saved.title,
+          type: NotificationType.order,
+          route: saved.isDelivery ? '/order/${saved.orderId}' : '/trip/${saved.id}',
+        );
+  }
+}
+
+/// One sentence saying where a job stands, for the people waiting on it.
+String jobHeadline(Job j) {
+  final who = j.isDelivery ? 'রাইডার' : 'চালক';
+  return switch (j.status) {
+    JobStatus.open => '$who খোঁজা হচ্ছে',
+    JobStatus.accepted => '$who ${j.workerName} আসছেন',
+    JobStatus.started =>
+      j.isDelivery ? 'রাইডার পণ্য নিয়ে রওনা দিয়েছেন' : 'যাত্রা চলছে',
+    JobStatus.done => j.isDelivery ? 'পণ্য পৌঁছে গেছে' : 'যাত্রা শেষ হয়েছে',
+    JobStatus.cancelled => 'বাতিল হয়েছে',
+  };
+}
+
+final jobsControllerProvider =
+    AsyncNotifierProvider<JobsController, List<Job>>(JobsController.new);
+
+final _jobsProvider = Provider<List<Job>>(
+    (ref) => ref.watch(jobsControllerProvider).asData?.value ?? const []);
+
+final jobByIdProvider = Provider.family<Job?, String>((ref, id) =>
+    ref.watch(_jobsProvider).where((j) => j.id == id).firstOrNull);
+
+/// The delivery of one order, unless it was called off.
+final orderJobProvider = Provider.family<Job?, String>((ref, orderId) => ref
+    .watch(_jobsProvider)
+    .where((j) => j.orderId == orderId && j.status != JobStatus.cancelled)
+    .firstOrNull);
+
+final myTripsProvider = Provider<List<Job>>((ref) => [
+      for (final j in ref.watch(_jobsProvider))
+        if (!j.isDelivery && j.customerId == AppConstants.currentUserId) j,
+    ]);
+
+/// Jobs the current user has taken, newest first.
+final myJobsProvider = Provider<List<Job>>((ref) => [
+      for (final j in ref.watch(_jobsProvider))
+        if (j.workerId == AppConstants.currentUserId) j,
+    ]);
+
+/// Open jobs that suit the current user, never their own requests.
+final availableJobsProvider = Provider<List<Job>>((ref) {
+  final me = ref.watch(workerProfileProvider);
+  if (me == null || !me.online) return const [];
+  return [
+    for (final j in ref.watch(_jobsProvider))
+      if (j.status == JobStatus.open &&
+          j.customerId != AppConstants.currentUserId &&
+          j.sellerId != AppConstants.currentUserId &&
+          (j.isDelivery ? me.delivers : me.vehicleId == j.vehicleId))
+        j,
+  ];
+});

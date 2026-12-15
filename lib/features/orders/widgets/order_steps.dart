@@ -6,8 +6,10 @@ import '../../../core/services/speech_output.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/bn_format.dart';
 import '../../../core/widgets/feedback.dart';
+import '../../../data/models/job.dart';
 import '../../../data/models/order.dart';
 import '../../products/widgets/product_actions.dart';
+import '../../work/jobs_controller.dart';
 import '../orders_controller.dart';
 
 /// The three steps everyone sees: received → ready → done.
@@ -18,18 +20,34 @@ class OrderSteps extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final step = status.step;
-    final labels = [
+    return StepsRow(step: status.step, labels: [
       asSeller ? 'অর্ডার এসেছে' : 'অর্ডার দিয়েছেন',
       'প্রস্তুত',
       asSeller ? 'বিক্রি সম্পন্ন' : 'হাতে পেয়েছেন',
-    ];
-    const icons = [
+    ], icons: const [
       Icons.notifications_active_rounded,
       Icons.inventory_2_rounded,
       Icons.handshake_rounded,
-    ];
+    ]);
+  }
+}
+
+/// Three circles joined by a line, filled up to [step].
+class StepsRow extends StatelessWidget {
+  const StepsRow(
+      {super.key,
+      required this.step,
+      required this.labels,
+      required this.icons});
+
+  /// Last reached step, or -1 for none.
+  final int step;
+  final List<String> labels;
+  final List<IconData> icons;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -80,7 +98,7 @@ String orderSpeech(Order o) =>
     '${o.status == OrderStatus.pending ? 'নতুন অর্ডার এসেছে। ' : ''}'
     '${o.buyerName}, ${Bn.number(o.quantity)} ${o.unit} ${o.productName}। '
     'পণ্যের দাম ${Bn.number(o.subtotal)} টাকা। '
-    'ঠিকানা, ${o.deliveryAddress}।';
+    '${o.homeDelivery ? 'ঠিকানা, ${o.deliveryAddress}।' : 'ক্রেতা নিজে এসে নিয়ে যাবেন।'}';
 
 /// Listen, call and "next step" buttons for the seller.
 class SellerOrderActions extends ConsumerStatefulWidget {
@@ -107,7 +125,11 @@ class _SellerOrderActionsState extends ConsumerState<SellerOrderActions> {
   @override
   Widget build(BuildContext context) {
     final o = widget.order;
-    final next = o.status.next;
+    final job = ref.watch(orderJobProvider(o.id));
+    // Once a rider has the order, the rider finishes it.
+    final next = job != null && job.status != JobStatus.open
+        ? null
+        : o.status.next;
     return Row(
       children: [
         IconButton.filledTonal(
@@ -143,9 +165,16 @@ class _SellerOrderActionsState extends ConsumerState<SellerOrderActions> {
                       if (mounted) setState(() => _busy = false);
                     },
               child: FittedBox(
-                  fit: BoxFit.scaleDown, child: Text(o.status.nextAction)),
+                  fit: BoxFit.scaleDown, child: Text(job == null
+                      ? o.status.nextAction
+                      : 'নিজে পৌঁছে দিয়েছি')),
             ),
           ),
+        ] else if (job != null) ...[
+          const SizedBox(width: 10),
+          Expanded(
+              child: Text(jobHeadline(job),
+                  style: Theme.of(context).textTheme.titleSmall)),
         ],
       ],
     );

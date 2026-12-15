@@ -130,14 +130,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
                 const SizedBox(height: 8),
                 Text(
-                  'সংস্করণ ১.৪.০ • ${config.isDemo ? 'ডেমো মোড (লোকাল ডেটা)' : 'লাইভ'}',
+                  'সংস্করণ ১.৫.০ • ${config.isDemo ? 'ডেমো মোড (লোকাল ডেটা)' : 'লাইভ'}',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 TextButton(
                   onPressed: () => showLicensePage(
                     context: context,
                     applicationName: 'Bazaroo – বাজারু',
-                    applicationVersion: '১.৪.০',
+                    applicationVersion: '১.৫.০',
                   ),
                   child: const Text('লাইসেন্স তথ্য'),
                 ),

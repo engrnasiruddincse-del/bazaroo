@@ -10,10 +10,13 @@ import '../../../core/widgets/app_image.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/states.dart';
+import '../../../data/models/job.dart';
 import '../../../data/models/order.dart';
 import '../../chat/chat_controller.dart';
 import '../../products/products_controller.dart';
 import '../../products/widgets/product_actions.dart';
+import '../../work/job_widgets.dart';
+import '../../work/jobs_controller.dart';
 import '../orders_controller.dart';
 import '../widgets/order_steps.dart';
 
@@ -71,6 +74,7 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen> {
       );
     }
     final asSeller = order.sellerId == AppConstants.currentUserId;
+    final job = ref.watch(orderJobProvider(order.id));
     final t = Theme.of(context).textTheme;
     final seller = ref.watch(sellerByIdProvider(order.sellerId));
 
@@ -131,6 +135,10 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen> {
             ),
           ),
           const SizedBox(height: 12),
+          if (job != null) ...[
+            JobTracker(job: job),
+            const SizedBox(height: 12),
+          ],
           SurfaceCard(
             onTap: () => context.push('/product/${order.productId}'),
             child: Row(
@@ -166,7 +174,8 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen> {
                 Text('মূল্য বিবরণ', style: t.titleMedium),
                 const SizedBox(height: 8),
                 _Row('পণ্যের দাম', Bn.currency(order.subtotal)),
-                _Row('ডেলিভারি চার্জ', Bn.currency(order.deliveryFee)),
+                if (order.homeDelivery)
+                  _Row('ডেলিভারি চার্জ', Bn.currency(order.deliveryFee)),
                 const Divider(height: 18),
                 _Row('মোট', Bn.currency(order.total), bold: true),
                 _Row('পেমেন্ট পদ্ধতি', order.paymentMethod),
@@ -187,7 +196,8 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen> {
                   asSeller ? 'ক্রেতা' : 'বিক্রেতা',
                   asSeller ? order.buyerName : order.sellerName,
                 ),
-                _Row('ডেলিভারি ঠিকানা', order.deliveryAddress),
+                _Row(order.homeDelivery ? 'ডেলিভারি ঠিকানা' : 'ডেলিভারি',
+                    order.homeDelivery ? order.deliveryAddress : 'ক্রেতা নিজে নিয়ে যাবেন'),
                 if (order.note.isNotEmpty) _Row('নোট', order.note),
                 const SizedBox(height: 10),
                 Row(
@@ -256,12 +266,14 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen> {
           const SizedBox(height: 90),
         ],
       ),
-      bottomNavigationBar: _actions(order, asSeller),
+      bottomNavigationBar: _actions(order, asSeller, job),
     );
   }
 
-  Widget? _actions(Order o, bool asSeller) {
-    final canCancel = asSeller ? o.status.isOpen : o.status.buyerCanCancel;
+  Widget? _actions(Order o, bool asSeller, Job? job) {
+    final onTheWay = job?.status == JobStatus.started;
+    final canCancel =
+        !onTheWay && (asSeller ? o.status.isOpen : o.status.buyerCanCancel);
     if (!canCancel) return null;
     return Container(
       color: AppColors.surface,
