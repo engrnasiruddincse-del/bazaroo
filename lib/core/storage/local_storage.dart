@@ -23,6 +23,16 @@ class LocalStorage {
   static const kNotifications = 'notifications';
   static const kChats = 'chats';
   static const kNotificationsEnabled = 'notifications_enabled';
+  static const kMyBusinesses = 'my_businesses';
+  static const kBookings = 'service_bookings';
+  static const kPosts = 'community_posts';
+  static const kFollowedAuthors = 'followed_authors';
+  static const kSellerMode = 'seller_mode';
+  static const kReadOrders = 'read_orders_aloud';
+  static const kAnnouncedOrders = 'announced_orders';
+  static const kFamilyHelpers = 'family_helpers';
+  static const kCoverPhoto = 'cover_photo';
+  static const kHiddenPosts = 'hidden_posts';
   static const kHomeLayoutGrid = 'listing_grid';
 
   bool getBool(String key, {bool fallback = false}) =>

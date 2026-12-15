@@ -75,21 +75,28 @@ class MockChatRepository implements ChatRepository {
     if (i >= 0) {
       list[i] = list[i].copyWith(messages: [...list[i].messages, message]);
       await _save(list);
-      if (message.type == MessageType.text) {
-        _scheduleDemoReply(list[i]);
-      }
+      final reply = switch (message.type) {
+        MessageType.product => null,
+        MessageType.text => _replies[_replyIndex++ % _replies.length],
+        MessageType.voice => 'ভয়েস মেসেজ পেয়েছি, একটু পরে শুনে জানাচ্ছি।',
+        MessageType.image => 'ছবিটা দেখলাম, ধন্যবাদ।',
+        MessageType.offer => 'আপনার অফারটা দেখলাম। এই দামে দেওয়া যাবে।',
+        MessageType.deal => 'ডিল ঠিক আছে। ইনশাআল্লাহ সময়মতো পাবেন।',
+        MessageType.location => 'ঠিকানা পেয়েছি, ধন্যবাদ।',
+      };
+      if (reply != null) _scheduleDemoReply(list[i], reply);
     }
     return message;
   }
 
-  void _scheduleDemoReply(Conversation conv) {
+  void _scheduleDemoReply(Conversation conv, String text) {
     Timer(const Duration(seconds: 2), () async {
       if (_incoming.isClosed) return;
       final reply = ChatMessage(
         id: 'm${DateTime.now().microsecondsSinceEpoch}',
         conversationId: conv.id,
         senderId: conv.otherUserId,
-        text: _replies[_replyIndex++ % _replies.length],
+        text: text,
         sentAt: DateTime.now(),
       );
       final list = _load();

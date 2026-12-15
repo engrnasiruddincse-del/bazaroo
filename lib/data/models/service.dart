@@ -1,0 +1,317 @@
+import 'package:material_ui/material_ui.dart';
+
+/// `service` is booked for a date and time; `shop` is ordered from with a cart.
+enum BusinessKind { service, shop }
+
+/// Delivered as data so new service types can be added by the backend
+/// without publishing a new APK.
+class ServiceCategory {
+  const ServiceCategory({
+    required this.id,
+    required this.name,
+    required this.emoji,
+    required this.group,
+    this.kind = BusinessKind.service,
+  });
+
+  final String id;
+  final String name;
+  final String emoji;
+  final String group;
+  final BusinessKind kind;
+
+  factory ServiceCategory.fromJson(Map<String, dynamic> j) => ServiceCategory(
+        id: j['id'] as String,
+        name: j['name'] as String,
+        emoji: j['emoji'] as String? ?? '🛠️',
+        group: j['group'] as String? ?? 'অন্যান্য',
+        kind: j['kind'] == 'shop' ? BusinessKind.shop : BusinessKind.service,
+      );
+}
+
+/// One priced line: a service ("এসি ওয়াশ") or a shop item ("মিনিকেট চাল").
+class Offering {
+  const Offering({
+    required this.id,
+    required this.name,
+    required this.price,
+    this.unit = '',
+  });
+
+  final String id;
+  final String name;
+  final double price;
+  final String unit;
+
+  Map<String, dynamic> toJson() =>
+      {'id': id, 'name': name, 'price': price, 'unit': unit};
+
+  factory Offering.fromJson(Map<String, dynamic> j) => Offering(
+        id: j['id'] as String,
+        name: j['name'] as String,
+        price: (j['price'] as num).toDouble(),
+        unit: j['unit'] as String? ?? '',
+      );
+}
+
+/// A service provider (mechanic, cleaner, parlour) or a local shop.
+class Business {
+  const Business({
+    required this.id,
+    required this.ownerId,
+    required this.name,
+    required this.categoryId,
+    required this.kind,
+    required this.phone,
+    required this.area,
+    required this.district,
+    required this.offerings,
+    this.about = '',
+    this.hours = '',
+    this.homeService = true,
+    this.deliveryFee = 0,
+    this.rating = 0,
+    this.reviewCount = 0,
+    this.isVerified = false,
+    this.latitude,
+    this.longitude,
+  });
+
+  final String id;
+  final String ownerId;
+  final String name;
+  final String categoryId;
+  final BusinessKind kind;
+  final String phone;
+  final String area;
+  final String district;
+  final List<Offering> offerings;
+  final String about;
+  final String hours;
+
+  /// Services: goes to the customer's home. Shops: delivers.
+  final bool homeService;
+  final double deliveryFee;
+  final double rating;
+  final int reviewCount;
+  final bool isVerified;
+  final double? latitude;
+  final double? longitude;
+
+  bool get isShop => kind == BusinessKind.shop;
+  String get locationLabel =>
+      [area, district].where((s) => s.trim().isNotEmpty).toSet().join(', ');
+  double? get startingPrice => offerings.isEmpty
+      ? null
+      : offerings.map((o) => o.price).reduce((a, b) => a < b ? a : b);
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'ownerId': ownerId,
+        'name': name,
+        'categoryId': categoryId,
+        'kind': kind.name,
+        'phone': phone,
+        'area': area,
+        'district': district,
+        'offerings': offerings.map((o) => o.toJson()).toList(),
+        'about': about,
+        'hours': hours,
+        'homeService': homeService,
+        'deliveryFee': deliveryFee,
+        'rating': rating,
+        'reviewCount': reviewCount,
+        'isVerified': isVerified,
+        'latitude': latitude,
+        'longitude': longitude,
+      };
+
+  factory Business.fromJson(Map<String, dynamic> j) => Business(
+        id: j['id'] as String,
+        ownerId: j['ownerId'] as String,
+        name: j['name'] as String,
+        categoryId: j['categoryId'] as String,
+        kind: BusinessKind.values.byName(j['kind'] as String),
+        phone: j['phone'] as String? ?? '',
+        area: j['area'] as String? ?? '',
+        district: j['district'] as String? ?? '',
+        offerings: (j['offerings'] as List? ?? [])
+            .map((e) => Offering.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        about: j['about'] as String? ?? '',
+        hours: j['hours'] as String? ?? '',
+        homeService: j['homeService'] as bool? ?? true,
+        deliveryFee: (j['deliveryFee'] as num?)?.toDouble() ?? 0,
+        rating: (j['rating'] as num?)?.toDouble() ?? 0,
+        reviewCount: j['reviewCount'] as int? ?? 0,
+        isVerified: j['isVerified'] as bool? ?? false,
+        latitude: (j['latitude'] as num?)?.toDouble(),
+        longitude: (j['longitude'] as num?)?.toDouble(),
+      );
+}
+
+enum BookingStatus { requested, accepted, inProgress, done, cancelled }
+
+extension BookingStatusX on BookingStatus {
+  String label(BusinessKind kind) => switch (this) {
+        BookingStatus.requested => 'অনুরোধ পাঠানো',
+        BookingStatus.accepted => 'গৃহীত',
+        BookingStatus.inProgress =>
+          kind == BusinessKind.shop ? 'ডেলিভারি পথে' : 'কাজ চলছে',
+        BookingStatus.done => 'সম্পন্ন',
+        BookingStatus.cancelled => 'বাতিল',
+      };
+
+  Color get color => switch (this) {
+        BookingStatus.requested => const Color(0xFFEA8A0C),
+        BookingStatus.accepted => const Color(0xFF2563EB),
+        BookingStatus.inProgress => const Color(0xFF7C3AED),
+        BookingStatus.done => const Color(0xFF16A34A),
+        BookingStatus.cancelled => const Color(0xFFDC2626),
+      };
+
+  bool get isOpen =>
+      this != BookingStatus.done && this != BookingStatus.cancelled;
+
+  bool get customerCanCancel =>
+      this == BookingStatus.requested || this == BookingStatus.accepted;
+
+  BookingStatus? get next => switch (this) {
+        BookingStatus.requested => BookingStatus.accepted,
+        BookingStatus.accepted => BookingStatus.inProgress,
+        BookingStatus.inProgress => BookingStatus.done,
+        _ => null,
+      };
+}
+
+class BookingLine {
+  const BookingLine({
+    required this.name,
+    required this.price,
+    required this.quantity,
+    this.unit = '',
+  });
+
+  final String name;
+  final double price;
+  final int quantity;
+  final String unit;
+
+  double get total => price * quantity;
+
+  Map<String, dynamic> toJson() =>
+      {'name': name, 'price': price, 'quantity': quantity, 'unit': unit};
+
+  factory BookingLine.fromJson(Map<String, dynamic> j) => BookingLine(
+        name: j['name'] as String,
+        price: (j['price'] as num).toDouble(),
+        quantity: j['quantity'] as int,
+        unit: j['unit'] as String? ?? '',
+      );
+}
+
+/// A service booking or a shop order.
+class Booking {
+  const Booking({
+    required this.id,
+    required this.businessId,
+    required this.businessName,
+    required this.businessOwnerId,
+    required this.kind,
+    required this.customerId,
+    required this.customerName,
+    required this.customerPhone,
+    required this.lines,
+    required this.address,
+    required this.createdAt,
+    this.status = BookingStatus.requested,
+    this.scheduledAt,
+    this.deliveryFee = 0,
+    this.note = '',
+    this.rating,
+  });
+
+  final String id;
+  final String businessId;
+  final String businessName;
+  final String businessOwnerId;
+  final BusinessKind kind;
+  final String customerId;
+  final String customerName;
+  final String customerPhone;
+  final List<BookingLine> lines;
+  final String address;
+  final DateTime createdAt;
+  final BookingStatus status;
+  final DateTime? scheduledAt;
+  final double deliveryFee;
+  final String note;
+
+  /// Stars the customer gave once the work was done.
+  final int? rating;
+
+  double get subtotal => lines.fold(0, (s, l) => s + l.total);
+  double get total => subtotal + deliveryFee;
+
+  Booking copyWith({BookingStatus? status, int? rating}) => Booking(
+        id: id,
+        businessId: businessId,
+        businessName: businessName,
+        businessOwnerId: businessOwnerId,
+        kind: kind,
+        customerId: customerId,
+        customerName: customerName,
+        customerPhone: customerPhone,
+        lines: lines,
+        address: address,
+        createdAt: createdAt,
+        status: status ?? this.status,
+        scheduledAt: scheduledAt,
+        deliveryFee: deliveryFee,
+        note: note,
+        rating: rating ?? this.rating,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'businessId': businessId,
+        'businessName': businessName,
+        'businessOwnerId': businessOwnerId,
+        'kind': kind.name,
+        'customerId': customerId,
+        'customerName': customerName,
+        'customerPhone': customerPhone,
+        'lines': lines.map((l) => l.toJson()).toList(),
+        'address': address,
+        'createdAt': createdAt.toIso8601String(),
+        'status': status.name,
+        'scheduledAt': scheduledAt?.toIso8601String(),
+        'deliveryFee': deliveryFee,
+        'note': note,
+        'rating': rating,
+      };
+
+  factory Booking.fromJson(Map<String, dynamic> j) => Booking(
+        id: j['id'] as String,
+        businessId: j['businessId'] as String,
+        businessName: j['businessName'] as String,
+        businessOwnerId: j['businessOwnerId'] as String,
+        kind: BusinessKind.values.byName(j['kind'] as String),
+        customerId: j['customerId'] as String,
+        customerName: j['customerName'] as String,
+        customerPhone: j['customerPhone'] as String? ?? '',
+        lines: (j['lines'] as List)
+            .map((e) =>
+                BookingLine.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        address: j['address'] as String? ?? '',
+        createdAt: DateTime.parse(j['createdAt'] as String),
+        status: BookingStatus.values.byName(j['status'] as String),
+        scheduledAt: j['scheduledAt'] == null
+            ? null
+            : DateTime.parse(j['scheduledAt'] as String),
+        deliveryFee: (j['deliveryFee'] as num?)?.toDouble() ?? 0,
+        note: j['note'] as String? ?? '',
+        rating: j['rating'] as int?,
+      );
+}

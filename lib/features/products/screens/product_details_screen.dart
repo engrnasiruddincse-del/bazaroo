@@ -351,7 +351,7 @@ class _DetailsViewState extends ConsumerState<_DetailsView> {
         startingChat: _startingChat,
         onCall: phone == null
             ? null
-            : () => confirmAndCall(context, p.sellerName, phone),
+            : () => openDialer(context, p.sellerName, phone),
         onMessage: _message,
         onOrder: p.isActive && p.quantity > 0
             ? () => showCheckoutSheet(context, p)
@@ -415,8 +415,8 @@ class _BottomBar extends StatelessWidget {
                     const SizedBox(width: 8),
                     _SquareAction(
                       icon: Icons.chat_bubble_outline_rounded,
-                      label: 'বার্তা',
-                      tooltip: 'বার্তা পাঠান',
+                      label: 'মেসেজ',
+                      tooltip: 'মেসেজ পাঠান',
                       onTap: startingChat ? null : onMessage,
                     ),
                     const SizedBox(width: 10),

@@ -28,7 +28,7 @@ class _MyProductsScreenState extends ConsumerState<MyProductsScreen> {
       appBar: AppBar(title: const Text('আমার পণ্য')),
       floatingActionButton: FloatingActionButton(
         tooltip: 'পণ্য যোগ করুন',
-        onPressed: () => context.push('/add-product'),
+        onPressed: () => context.push('/quick-sell'),
         child: const Icon(Icons.add_rounded),
       ),
       body: async.isLoading && !async.hasValue
@@ -44,6 +44,7 @@ class _MyProductsScreenState extends ConsumerState<MyProductsScreen> {
                       for (final (label, s) in [
                         ('সব (${Bn.digits(mine.length)})', null),
                         ('সক্রিয়', ProductStatus.active),
+                        ('বিক্রি শেষ', ProductStatus.soldOut),
                         ('সাময়িক বন্ধ', ProductStatus.paused),
                       ])
                         Padding(

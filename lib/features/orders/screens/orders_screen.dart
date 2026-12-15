@@ -144,7 +144,9 @@ class _OrderListState extends ConsumerState<_OrderList>
                           : 'পছন্দের পণ্য খুঁজে অর্ডার করুন।',
                       actions: [
                         FilledButton(
-                          onPressed: () => context.go(widget.asSeller ? '/sell' : '/home'),
+                          onPressed: () => widget.asSeller
+                              ? context.push('/add-product')
+                              : context.go('/home'),
                           child: Text(widget.asSeller ? 'পণ্য বিক্রি করুন' : 'কেনাকাটা শুরু করুন'),
                         ),
                       ],

@@ -15,6 +15,7 @@ class Seller {
     this.longitude,
     this.isVerified = false,
     this.totalSales = 0,
+    this.followers = 0,
     this.bio = '',
     this.businessType = '',
   });
@@ -36,6 +37,7 @@ class Seller {
   final DateTime joinedAt;
   final bool isVerified;
   final int totalSales;
+  final int followers;
   final String bio;
   final String businessType;
 

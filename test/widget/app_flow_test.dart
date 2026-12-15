@@ -68,22 +68,39 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     expect(find.text('আপনার এলাকার বাজার এখন হাতের মুঠোয়!'), findsOneWidget);
-    expect(find.text('কী খুঁজছেন?'), findsOneWidget);
-    for (final label in ['হোম', 'ক্যাটাগরি', 'বিক্রি করুন', 'অর্ডার', 'প্রোফাইল']) {
+    expect(find.text('কী খুঁজছেন? বলুন...'), findsOneWidget);
+    for (final label in ['হোম', 'পোস্ট', 'যোগ করুন', 'সেবা', 'প্রোফাইল']) {
       expect(find.text(label), findsWidgets);
     }
-    expect(find.text('আপনার আশেপাশের পণ্য'), findsOneWidget);
+    expect(find.text('কী করতে চান?'), findsOneWidget);
 
     // Switch tabs.
-    await tester.tap(find.text('অর্ডার').last);
+    await tester.tap(find.text('পোস্ট').last);
+    await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('আমার কেনাকাটা'), findsOneWidget);
-    expect(find.text('আমার বিক্রয়'), findsOneWidget);
+    await tester.pump();
+    expect(find.text('আমার এলাকা'), findsOneWidget);
 
-    await tester.tap(find.text('বিক্রি করুন').last);
+    await tester.tap(find.text('সেবা').last);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.text('মুদি দোকান'), findsOneWidget);
+
+    // The central button offers all three ways to add something.
+    await tester.tap(find.text('যোগ করুন').last);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('সেবা বা দোকান যোগ করুন'), findsOneWidget);
+    expect(find.text('পোস্ট করুন'), findsOneWidget);
+    await tester.tap(find.text('পণ্য বিক্রি করুন').last);
+    await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('পণ্য প্রকাশ করুন'), findsOneWidget);
     expect(find.text('খসড়া সংরক্ষণ'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
 
     await tester.tap(find.text('প্রোফাইল').last);
     await tester.pump(const Duration(seconds: 1));

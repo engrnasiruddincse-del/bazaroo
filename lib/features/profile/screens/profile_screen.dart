@@ -2,12 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/constants/app_constants.dart';
 import '../../../core/storage/local_storage.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/bn_format.dart';
 import '../../../core/widgets/app_image.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/feedback.dart';
+import '../../../data/models/order.dart';
 import '../../../data/repositories/repository_providers.dart';
 import '../../authentication/auth_controller.dart';
 import '../../chat/chat_controller.dart';
@@ -16,6 +18,7 @@ import '../../location/location_controller.dart';
 import '../../location/widgets/location_picker_sheet.dart';
 import '../../orders/orders_controller.dart';
 import '../../products/products_controller.dart';
+import '../../services/services_controller.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -83,6 +86,14 @@ class ProfileScreen extends ConsumerWidget {
     final myProducts = ref.watch(myProductsProvider).length;
     final favCount = ref.watch(favoritesControllerProvider).length;
     final purchases = ref.watch(purchasesProvider).asData?.value.length ?? 0;
+    final pendingSales = ref
+            .watch(salesProvider)
+            .asData
+            ?.value
+            .where((o) => o.status == OrderStatus.pending)
+            .length ??
+        0;
+    final pendingBookings = ref.watch(pendingIncomingBookingsProvider);
     final unreadChats = ref.watch(unreadChatCountProvider);
     final t = Theme.of(context).textTheme;
 
@@ -165,7 +176,7 @@ class ProfileScreen extends ConsumerWidget {
                       _Count(value: myProducts, label: 'আমার পণ্য',
                           onTap: () => context.push('/my-products')),
                       _Count(value: purchases, label: 'কেনাকাটা',
-                          onTap: () => context.go('/orders')),
+                          onTap: () => context.push('/orders')),
                       _Count(value: favCount, label: 'পছন্দের',
                           onTap: () => context.push('/favorites')),
                     ],
@@ -178,16 +189,24 @@ class ProfileScreen extends ConsumerWidget {
             padding: const EdgeInsets.all(16),
             sliver: SliverList.list(children: [
               _Group(children: [
+                _Item(Icons.account_circle_outlined, 'আমার প্রোফাইল পাতা দেখুন',
+                    () => context.push('/seller/${AppConstants.currentUserId}')),
+                _Item(Icons.chat_bubble_outline_rounded, 'মেসেজ',
+                    () => context.push('/chats'), badge: unreadChats),
                 _Item(Icons.inventory_2_outlined, 'আমার পণ্য',
                     () => context.push('/my-products')),
                 _Item(Icons.receipt_long_outlined, 'আমার অর্ডার',
-                    () => context.go('/orders')),
+                    () => context.push('/orders'), badge: pendingSales),
+                _Item(Icons.event_note_outlined, 'সেবা ও দোকানের বুকিং',
+                    () => context.push('/bookings'), badge: pendingBookings),
                 _Item(Icons.favorite_border_rounded, 'আমার পছন্দের তালিকা',
                     () => context.push('/favorites')),
-                _Item(Icons.chat_bubble_outline_rounded, 'বার্তা',
-                    () => context.push('/chats'), badge: unreadChats),
                 _Item(Icons.dashboard_outlined, 'বিক্রেতা ড্যাশবোর্ড',
                     () => context.push('/dashboard')),
+                _Item(Icons.family_restroom_rounded, 'পরিবারের সাহায্যকারী',
+                    () => context.push('/helpers')),
+                _Item(Icons.add_business_outlined, 'সেবা বা দোকান যোগ করুন',
+                    () => context.push('/add-business')),
               ]),
               const SizedBox(height: 12),
               _Group(children: [
@@ -207,7 +226,7 @@ class ProfileScreen extends ConsumerWidget {
               ]),
               const SizedBox(height: 16),
               Center(
-                child: Text('Bazaroo ডেমো সংস্করণ ১.০.০',
+                child: Text('Bazaroo ডেমো সংস্করণ ১.৪.০',
                     style: t.bodySmall),
               ),
             ]),

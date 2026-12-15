@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../data/models/post.dart';
 import '../../data/repositories/interfaces/auth_repository.dart';
 import '../../features/authentication/auth_controller.dart';
 import '../../features/authentication/screens/login_screen.dart';
@@ -12,6 +13,8 @@ import '../../features/authentication/screens/set_password_screen.dart';
 import '../../features/categories/categories_screen.dart';
 import '../../features/chat/screens/chat_list_screen.dart';
 import '../../features/chat/screens/chat_screen.dart';
+import '../../features/community/community_screen.dart';
+import '../../features/community/new_post_screen.dart';
 import '../../features/favorites/favorites_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/location/screens/location_permission_screen.dart';
@@ -19,6 +22,7 @@ import '../../features/notifications/notifications_screen.dart';
 import '../../features/onboarding/onboarding_screen.dart';
 import '../../features/orders/screens/order_details_screen.dart';
 import '../../features/orders/screens/orders_screen.dart';
+import '../../features/prices/prices_screen.dart';
 import '../../features/products/screens/product_details_screen.dart';
 import '../../features/products/screens/product_list_screen.dart';
 import '../../features/products/screens/seller_profile_screen.dart';
@@ -29,10 +33,19 @@ import '../../features/profile/screens/my_products_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/profile/screens/settings_screen.dart';
 import '../../features/search/search_screen.dart';
+import '../../features/sell/quick_sell_screen.dart';
 import '../../features/sell/sell_screen.dart';
 import '../../features/seller_dashboard/seller_dashboard_screen.dart';
+import '../../features/seller_mode/family_helpers.dart';
+import '../../features/seller_mode/nearby_buyers_screen.dart';
+import '../../features/services/screens/add_business_screen.dart';
+import '../../features/services/screens/bookings_screen.dart';
+import '../../features/services/screens/business_screen.dart';
+import '../../features/services/screens/services_screen.dart';
+import '../../features/services/screens/transport_screen.dart';
 import '../../features/shell/main_shell.dart';
 import '../../features/splash/splash_screen.dart';
+import '../../features/weather/weather_screen.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -106,18 +119,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ]),
           StatefulShellBranch(routes: [
             GoRoute(
-                path: '/categories',
-                builder: (_, _) => const CategoriesScreen()),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/sell', builder: (_, _) => const SellScreen()),
+                path: '/community',
+                builder: (_, _) => const CommunityScreen()),
           ]),
           StatefulShellBranch(routes: [
             GoRoute(
-              path: '/orders',
-              builder: (_, s) => OrdersScreen(
-                  initialTab: s.uri.queryParameters['tab'] == 'sales' ? 1 : 0),
-            ),
+                path: '/services', builder: (_, _) => const ServicesScreen()),
           ]),
           StatefulShellBranch(routes: [
             GoRoute(
@@ -127,6 +134,63 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
 
       // ---- full-screen pages ----------------------------------------------
+      GoRoute(
+          path: '/categories', builder: (_, _) => const CategoriesScreen()),
+      GoRoute(
+        path: '/orders',
+        builder: (_, s) => OrdersScreen(
+            initialTab: s.uri.queryParameters['tab'] == 'sales' ? 1 : 0),
+      ),
+      GoRoute(
+        path: '/advice',
+        builder: (_, _) => const CommunityScreen(
+            topic: PostType.advice, title: 'কৃষি পরামর্শ'),
+      ),
+      GoRoute(path: '/transport', builder: (_, _) => const TransportScreen()),
+      GoRoute(
+        path: '/quick-sell',
+        builder: (_, s) => QuickSellScreen(
+          startVoice: s.uri.queryParameters['voice'] == '1',
+          startPhoto: s.uri.queryParameters['photo'] == '1',
+        ),
+      ),
+      GoRoute(path: '/buyers', builder: (_, _) => const NearbyBuyersScreen()),
+      GoRoute(
+          path: '/helpers', builder: (_, _) => const FamilyHelpersScreen()),
+      GoRoute(path: '/weather', builder: (_, _) => const WeatherScreen()),
+      GoRoute(path: '/prices', builder: (_, _) => const PricesScreen()),
+      GoRoute(
+        path: '/post/:id',
+        builder: (_, s) => PostScreen(postId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/new-post',
+        builder: (_, s) => NewPostScreen(
+          type: PostType.values
+                  .asNameMap()[s.uri.queryParameters['type']] ??
+              PostType.general,
+          pickPhoto: s.uri.queryParameters['photo'] == '1',
+        ),
+      ),
+      GoRoute(
+        path: '/services/:category',
+        builder: (_, s) =>
+            BusinessListScreen(categoryId: s.pathParameters['category']!),
+      ),
+      GoRoute(
+        path: '/business/:id',
+        builder: (_, s) => BusinessScreen(businessId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/add-business',
+        builder: (_, s) =>
+            AddBusinessScreen(categoryId: s.uri.queryParameters['category']),
+      ),
+      GoRoute(
+        path: '/bookings',
+        builder: (_, s) => BookingsScreen(
+            initialTab: s.uri.queryParameters['tab'] == 'incoming' ? 1 : 0),
+      ),
       GoRoute(
         path: '/products',
         builder: (_, s) => ProductListScreen(

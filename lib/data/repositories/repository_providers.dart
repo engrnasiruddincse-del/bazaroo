@@ -8,17 +8,21 @@ import '../../core/storage/session_store.dart';
 import 'interfaces/auth_repository.dart';
 import 'interfaces/catalog_repository.dart';
 import 'interfaces/chat_repository.dart';
+import 'interfaces/community_repository.dart';
 import 'interfaces/favorites_repository.dart';
 import 'interfaces/notification_repository.dart';
 import 'interfaces/order_repository.dart';
 import 'interfaces/product_repository.dart';
+import 'interfaces/service_repository.dart';
 import 'location_repository.dart';
 import 'mock/demo_auth_repository.dart';
 import 'mock/mock_catalog_repository.dart';
 import 'mock/mock_chat_repository.dart';
+import 'mock/mock_community_repository.dart';
 import 'mock/mock_misc_repositories.dart';
 import 'mock/mock_order_repository.dart';
 import 'mock/mock_product_repository.dart';
+import 'mock/mock_service_repository.dart';
 
 /// Dependency wiring. To integrate the Django REST backend, return API
 /// implementations here when `config.useMockData` is false – no UI changes
@@ -78,4 +82,12 @@ final notificationRepositoryProvider = Provider<NotificationRepository>(
 
 final favoritesRepositoryProvider = Provider<FavoritesRepository>(
   (ref) => LocalFavoritesRepository(ref.watch(localStorageProvider)),
+);
+
+final serviceRepositoryProvider = Provider<ServiceRepository>(
+  (ref) => MockServiceRepository(ref.watch(localStorageProvider)),
+);
+
+final communityRepositoryProvider = Provider<CommunityRepository>(
+  (ref) => MockCommunityRepository(ref.watch(localStorageProvider)),
 );

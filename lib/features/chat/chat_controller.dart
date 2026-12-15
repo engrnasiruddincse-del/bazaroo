@@ -56,21 +56,34 @@ class ChatController extends AsyncNotifier<List<Conversation>> {
     // Share the product card when starting a product-specific chat.
     if (productId != null &&
         !conv.messages.any((m) => m.productId == productId)) {
-      await send(conv.id, '', productId: productId);
+      await send(conv.id, '',
+          type: MessageType.product, productId: productId);
     }
     return conv;
   }
 
-  Future<void> send(String conversationId, String text,
-      {String? productId}) async {
+  Future<void> send(
+    String conversationId,
+    String text, {
+    MessageType type = MessageType.text,
+    String? productId,
+    String mediaPath = '',
+    int seconds = 0,
+    List<int> wave = const [],
+    double? amount,
+  }) async {
     final msg = ChatMessage(
       id: 'm${DateTime.now().microsecondsSinceEpoch}',
       conversationId: conversationId,
       senderId: AppConstants.currentUserId,
       text: text.trim(),
       sentAt: DateTime.now(),
-      type: productId != null ? MessageType.product : MessageType.text,
+      type: type,
       productId: productId,
+      mediaPath: mediaPath,
+      seconds: seconds,
+      wave: wave,
+      amount: amount,
     );
     state = AsyncData([
       for (final c in _current)

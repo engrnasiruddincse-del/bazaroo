@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/bn_format.dart';
 import '../../core/widgets/app_image.dart';
 import '../../core/widgets/category_visuals.dart';
+import '../../core/widgets/pastel_tile.dart';
 import '../../core/widgets/states.dart';
 import '../../data/models/category.dart';
 import '../products/products_controller.dart';
@@ -34,17 +35,21 @@ class CategoriesScreen extends ConsumerWidget {
             error: e, onRetry: () => ref.invalidate(categoriesProvider)),
         data: (list) => GridView.builder(
           padding: const EdgeInsets.all(16),
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
             maxCrossAxisExtent: 220,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            childAspectRatio: 0.95,
+            mainAxisExtent: 112 +
+                66 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0),
           ),
           itemCount: list.length,
           itemBuilder: (_, i) {
             final c = list[i];
             final count = products.where((p) => p.categoryId == c.id).length;
-            return _CategoryTile(category: c, count: count);
+            return _CategoryTile(
+                category: c,
+                count: count,
+                color: pastels[i % pastels.length]);
           },
         ),
       ),
@@ -53,72 +58,47 @@ class CategoriesScreen extends ConsumerWidget {
 }
 
 class _CategoryTile extends StatelessWidget {
-  const _CategoryTile({required this.category, required this.count});
+  const _CategoryTile(
+      {required this.category, required this.count, required this.color});
   final Category category;
   final int count;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final color = Color(category.colorValue);
+    final t = Theme.of(context).textTheme;
     return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(Radii.lg),
+      color: color,
+      borderRadius: BorderRadius.circular(Radii.xl),
       clipBehavior: Clip.antiAlias,
-      elevation: 0,
       child: InkWell(
         onTap: () => context.push(
             '/products?category=${category.id}&title=${Uri.encodeComponent(category.name)}'),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  AppImage(category.imageUrl ?? '',
-                      fallbackEmoji: emojiFor(category.iconKey)),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Colors.transparent, color.withValues(alpha: 0.55)],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    left: 10,
-                    bottom: 8,
-                    child: Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(emojiFor(category.iconKey),
-                          style: const TextStyle(fontSize: 20)),
-                    ),
-                  ),
-                ],
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            children: [
+              AppImage(category.imageUrl ?? '',
+                  height: 92,
+                  width: double.infinity,
+                  borderRadius: BorderRadius.circular(Radii.lg),
+                  fallbackEmoji: emojiFor(category.iconKey)),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(category.name,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.titleSmall?.copyWith(height: 1.25)),
+                    Text('${Bn.digits(count)}টি পণ্য',
+                        style: t.bodySmall?.copyWith(height: 1.3)),
+                  ],
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(category.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall),
-                  Text('${Bn.digits(count)}টি পণ্য',
-                      style: Theme.of(context).textTheme.bodySmall),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

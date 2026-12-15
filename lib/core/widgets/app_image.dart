@@ -115,7 +115,10 @@ class AppAvatar extends StatelessWidget {
                 ),
               ),
             )
-          : AppImage(url!, fallbackEmoji: '👤'),
+          // Clip inside the border, or a square photo flattens the circle.
+          : ClipOval(
+              child: SizedBox.expand(
+                  child: AppImage(url!, fallbackEmoji: '👤'))),
     );
   }
 }

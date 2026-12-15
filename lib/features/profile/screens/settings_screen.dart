@@ -42,7 +42,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   secondary: const Icon(Icons.notifications_outlined,
                       color: AppColors.primary),
                   title: const Text('নোটিফিকেশন'),
-                  subtitle: const Text('অর্ডার ও বার্তার খবর পান'),
+                  subtitle: const Text('অর্ডার ও মেসেজের খবর পান'),
                   value: _notifications,
                   onChanged: (v) {
                     setState(() => _notifications = v);
@@ -87,12 +87,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   leading: const Icon(Icons.restart_alt_rounded,
                       color: AppColors.warning),
                   title: const Text('ডেমো ডেটা রিসেট করুন'),
-                  subtitle: const Text('অর্ডার, বার্তা ও আপনার পণ্য শুরুর অবস্থায় ফিরবে'),
+                  subtitle: const Text('অর্ডার, মেসেজ ও আপনার পণ্য শুরুর অবস্থায় ফিরবে'),
                   onTap: () async {
                     final ok = await showConfirmDialog(
                       context,
                       title: 'ডেমো ডেটা রিসেট করবেন?',
-                      message: 'আপনার প্রকাশ করা পণ্য, অর্ডার, বার্তা ও নোটিফিকেশন মুছে নমুনা ডেটা ফিরে আসবে।',
+                      message: 'আপনার প্রকাশ করা পণ্য, অর্ডার, মেসেজ ও নোটিফিকেশন মুছে নমুনা ডেটা ফিরে আসবে।',
                       confirmLabel: 'রিসেট করুন',
                       destructive: true,
                       icon: Icons.restart_alt_rounded,
@@ -130,14 +130,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
                 const SizedBox(height: 8),
                 Text(
-                  'সংস্করণ ১.০.০ • ${config.isDemo ? 'ডেমো মোড (লোকাল ডেটা)' : 'লাইভ'}',
+                  'সংস্করণ ১.৪.০ • ${config.isDemo ? 'ডেমো মোড (লোকাল ডেটা)' : 'লাইভ'}',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 TextButton(
                   onPressed: () => showLicensePage(
                     context: context,
                     applicationName: 'Bazaroo – বাজারু',
-                    applicationVersion: '১.০.০',
+                    applicationVersion: '১.৪.০',
                   ),
                   child: const Text('লাইসেন্স তথ্য'),
                 ),

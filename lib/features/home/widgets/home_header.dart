@@ -2,8 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/services/speech_input.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/bazaroo_logo.dart';
+import '../../../core/widgets/voice_input.dart';
 import '../../chat/chat_controller.dart';
 import '../../location/location_controller.dart';
 import '../../location/widgets/location_picker_sheet.dart';
@@ -35,7 +37,7 @@ class HomeHeader extends ConsumerWidget {
               const Spacer(),
               _HeaderIcon(
                 icon: Icons.chat_bubble_outline_rounded,
-                tooltip: 'বার্তা',
+                tooltip: 'মেসেজ',
                 badge: unreadChats,
                 onTap: () => context.push('/chats'),
               ),
@@ -108,25 +110,20 @@ class HomeHeader extends ConsumerWidget {
                 onTap: () => context.push('/search'),
                 child: Padding(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                      const EdgeInsets.fromLTRB(14, 2, 4, 2),
                   child: Row(
                     children: [
                       const Icon(Icons.search_rounded,
                           color: AppColors.textMuted),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Text('কী খুঁজছেন?',
+                        child: Text('কী খুঁজছেন? বলুন...',
                             style: t.bodyLarge
                                 ?.copyWith(color: AppColors.textSubtle)),
                       ),
-                      Container(
-                        padding: const EdgeInsets.all(5),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryLight,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Icon(Icons.tune_rounded,
-                            size: 18, color: AppColors.primary),
+                      VoiceInputButton(
+                        onText: (text) => context.push(
+                            '/search?q=${Uri.encodeComponent(spokenQuery(text))}'),
                       ),
                     ],
                   ),

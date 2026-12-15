@@ -36,7 +36,8 @@ lib/
                (local implementations) · mock_data (products, sellers, BD locations)
   features/    splash, onboarding, authentication, location, home, categories,
                products, search, sell, favorites, orders, seller_dashboard, chat,
-               notifications, profile, shell (bottom navigation)
+               notifications, profile, services (bookings, shops, parlours),
+               community (পোস্ট), shell (bottom navigation)
 ```
 
 * **State:** Riverpod 3 (`Notifier` / `AsyncNotifier`). **Navigation:** GoRouter with
@@ -57,7 +58,8 @@ lib/
 
 ## Backend integration notes (Django REST Framework)
 1. Implement `AuthRepository`, `ProductRepository`, `OrderRepository`, `ChatRepository`,
-   `NotificationRepository`, `CategoryRepository`, and `SellerRepository` with Dio.
+   `NotificationRepository`, `CategoryRepository`, `SellerRepository`,
+   `ServiceRepository`, and `CommunityRepository` with Dio.
    Models already have `toJson` / `fromJson`.
 2. Return them from `repository_providers.dart` when `AppConfig.useMockData` is false.
 3. Store the JWT in `SessionStore` (flutter_secure_storage).

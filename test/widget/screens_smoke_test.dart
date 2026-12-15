@@ -16,13 +16,16 @@ const _user =
 /// Every major route, opened on a small phone with large text, must render
 /// without layout overflow or exceptions.
 const routes = [
-  '/home', '/categories', '/sell', '/orders', '/orders?tab=sales', '/profile',
+  '/home', '/categories', '/orders', '/orders?tab=sales', '/profile',
   '/products?section=nearby', '/products?section=popular',
   '/products?category=fish&title=মাছ', '/product/p12', '/product/p5',
-  '/seller/s4', '/sellers', '/search', '/search?q=আম', '/favorites',
+  '/quick-sell', '/buyers', '/helpers', '/weather', '/transport', '/prices', '/advice', '/services/van', '/search?q=এসি', '/seller/s4', '/seller/s1', '/seller/u_me', '/new-post?type=need', '/sellers', '/search', '/search?q=আম', '/favorites',
   '/dashboard', '/my-products', '/edit-product/p5', '/add-product',
   '/order/o1001', '/order/o2001', '/chats', '/chat/c1', '/notifications',
-  '/settings', '/help', '/edit-profile', '/location-permission',
+  '/settings', '/help', '/community', '/post/w1', '/new-post', '/services',
+  '/services/mudi', '/services/wood', '/business/b1', '/business/b6',
+  '/add-business', '/add-business?category=mudi', '/bookings',
+  '/bookings?tab=incoming', '/edit-profile', '/location-permission',
   '/register', '/forgot-password', '/otp?phone=01811111111&purpose=register',
   '/set-password?phone=01811111111&purpose=register', '/profile-setup',
 ];

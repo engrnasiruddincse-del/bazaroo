@@ -3,15 +3,20 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/services/speech_input.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/bn_format.dart';
 import '../../core/widgets/category_visuals.dart';
 import '../../core/widgets/states.dart';
+import '../../core/widgets/voice_input.dart';
+import '../../data/models/service.dart';
 import '../location/location_controller.dart';
 import '../products/product_filter.dart';
 import '../products/products_controller.dart';
 import '../products/widgets/filter_sheet.dart';
 import '../products/widgets/product_card.dart';
+import '../services/services_controller.dart';
+import '../services/widgets/business_card.dart';
 import 'recent_searches_controller.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
@@ -99,7 +104,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ),
             prefixIcon: const Icon(Icons.search_rounded),
             suffixIcon: query.isEmpty
-                ? null
+                ? VoiceInputButton(
+                    onText: (text) => _search(spokenQuery(text)))
                 : IconButton(
                     tooltip: 'মুছুন',
                     icon: const Icon(Icons.close_rounded),
@@ -143,8 +149,27 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   .toSet()
                   .take(5)
                   .toList();
+          final q = query.trim().toLowerCase();
+          final services = q.isEmpty
+              ? const <ServiceCategory>[]
+              : (ref.watch(serviceCategoriesProvider).asData?.value ?? const [])
+                  .where((c) => c.name.toLowerCase().contains(q))
+                  .take(4)
+                  .toList();
           return CustomScrollView(
             slivers: [
+              if (services.isNotEmpty)
+                SliverList.list(children: [
+                  for (final c in services)
+                    ListTile(
+                      leading: ServiceEmoji(c.emoji, size: 42),
+                      title: Text(c.name),
+                      subtitle: const Text('সেবা ও দোকান'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => context.push('/services/${c.id}'),
+                    ),
+                  const Divider(),
+                ]),
               if (suggestions.isNotEmpty)
                 SliverList.list(children: [
                   for (final s in suggestions)

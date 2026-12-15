@@ -37,7 +37,7 @@ class NotificationsScreen extends ConsumerWidget {
             ? const EmptyState(
                 emoji: '🔔',
                 title: 'কোনো নোটিফিকেশন নেই',
-                message: 'অর্ডার, বার্তা ও পণ্যের খবর এখানে দেখাবে।',
+                message: 'অর্ডার, মেসেজ ও পণ্যের খবর এখানে দেখাবে।',
               )
             : RefreshIndicator(
                 onRefresh: () async =>

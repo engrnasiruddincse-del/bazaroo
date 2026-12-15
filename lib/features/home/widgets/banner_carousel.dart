@@ -26,7 +26,7 @@ final _banners = [
       'দেখুন', Img.fish, '/products?category=fish&title=মাছ ও সামুদ্রিক পণ্য',
       const [Color(0xE60369A1), Color(0x330369A1)]),
   _BannerData('আপনার পণ্য বিক্রি করুন', 'কোনো খরচ ছাড়াই সারা দেশের ক্রেতার কাছে',
-      'বিক্রি শুরু করুন', Img.farmer, '/sell',
+      'বিক্রি শুরু করুন', Img.farmer, '/add-product',
       const [Color(0xE60B6E40), Color(0x330B6E40)]),
 ];
 
@@ -109,9 +109,7 @@ class _BannerCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(Radii.xl),
         child: Material(
           child: InkWell(
-            onTap: () => data.route == '/sell'
-                ? context.go('/sell')
-                : context.push(data.route),
+            onTap: () => context.push(data.route),
             child: Stack(
               fit: StackFit.expand,
               children: [

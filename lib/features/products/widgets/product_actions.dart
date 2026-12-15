@@ -16,17 +16,8 @@ import '../../../data/models/product.dart';
 import '../../authentication/auth_controller.dart';
 import '../../orders/orders_controller.dart';
 
-/// Confirms, then opens the phone dialer (never places a call itself).
-Future<void> confirmAndCall(BuildContext context, String name, String phone) async {
-  final ok = await showConfirmDialog(
-    context,
-    title: 'বিক্রেতাকে কল করুন',
-    message: '$name\n${Bn.digits(phone)}\n\nফোনের ডায়ালার খুলবে, কল আপনি নিজে দেবেন।',
-    confirmLabel: 'ডায়ালার খুলুন',
-    cancelLabel: 'বাতিল',
-    icon: Icons.call_rounded,
-  );
-  if (!ok || !context.mounted) return;
+/// Opens the phone dialer with the number filled in; the user places the call.
+Future<void> openDialer(BuildContext context, String name, String phone) async {
   try {
     final launched = await launchUrl(Uri(scheme: 'tel', path: phone));
     if (!launched) throw const AppFailure('ডায়ালার খোলা যায়নি');
@@ -34,7 +25,7 @@ Future<void> confirmAndCall(BuildContext context, String name, String phone) asy
     if (!context.mounted) return;
     await Clipboard.setData(ClipboardData(text: phone));
     if (context.mounted) {
-      showAppSnack(context, 'ডায়ালার খোলা যায়নি। নম্বরটি কপি করা হয়েছে।',
+      showAppSnack(context, '$name: ${Bn.digits(phone)}। ডায়ালার খোলা যায়নি, নম্বরটি কপি করা হয়েছে।',
           kind: SnackKind.error);
     }
   }

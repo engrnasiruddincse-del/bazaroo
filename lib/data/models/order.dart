@@ -13,10 +13,10 @@ enum OrderStatus {
 extension OrderStatusX on OrderStatus {
   String get label => switch (this) {
         OrderStatus.pending => 'অপেক্ষমাণ',
-        OrderStatus.confirmed => 'নিশ্চিত হয়েছে',
-        OrderStatus.preparing => 'প্রস্তুত হচ্ছে',
-        OrderStatus.readyForPickup => 'সংগ্রহের জন্য প্রস্তুত',
-        OrderStatus.shipped => 'পাঠানো হয়েছে',
+        OrderStatus.confirmed => 'প্রস্তুত',
+        OrderStatus.preparing => 'প্রস্তুত',
+        OrderStatus.readyForPickup => 'প্রস্তুত',
+        OrderStatus.shipped => 'প্রস্তুত',
         OrderStatus.delivered => 'ডেলিভারি সম্পন্ন',
         OrderStatus.cancelled => 'বাতিল হয়েছে',
       };
@@ -48,26 +48,26 @@ extension OrderStatusX on OrderStatus {
   bool get buyerCanCancel =>
       this == OrderStatus.pending || this == OrderStatus.confirmed;
 
-  /// Next step in the normal flow (used by sellers).
-  OrderStatus? get next => switch (this) {
-        OrderStatus.pending => OrderStatus.confirmed,
-        OrderStatus.confirmed => OrderStatus.preparing,
-        OrderStatus.preparing => OrderStatus.readyForPickup,
-        OrderStatus.readyForPickup => OrderStatus.shipped,
-        OrderStatus.shipped => OrderStatus.delivered,
-        _ => null,
+  /// Position in the simple flow shown to people:
+  /// 0 received, 1 ready, 2 done. The finer statuses count as "ready".
+  int get step => switch (this) {
+        OrderStatus.pending || OrderStatus.cancelled => 0,
+        OrderStatus.delivered => 2,
+        _ => 1,
       };
-}
 
-/// The normal fulfilment flow used to draw the timeline.
-const orderFlow = [
-  OrderStatus.pending,
-  OrderStatus.confirmed,
-  OrderStatus.preparing,
-  OrderStatus.readyForPickup,
-  OrderStatus.shipped,
-  OrderStatus.delivered,
-];
+  /// What the seller moves the order to next.
+  OrderStatus? get next => switch (this) {
+        OrderStatus.pending => OrderStatus.readyForPickup,
+        OrderStatus.delivered || OrderStatus.cancelled => null,
+        _ => OrderStatus.delivered,
+      };
+
+  /// Seller's button for moving to [next].
+  String get nextAction => this == OrderStatus.pending
+      ? 'পণ্য প্রস্তুত'
+      : 'বিক্রি সম্পন্ন';
+}
 
 class OrderEvent {
   const OrderEvent(this.status, this.at);

@@ -17,7 +17,7 @@ class ChatListScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(chatControllerProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('বার্তা')),
+      appBar: AppBar(title: const Text('মেসেজ')),
       body: async.when(
         loading: () => const LoadingView(),
         error: (e, _) => ErrorState(
@@ -28,8 +28,8 @@ class ChatListScreen extends ConsumerWidget {
           if (sorted.isEmpty) {
             return EmptyState(
               emoji: '💬',
-              title: 'এখনো কোনো বার্তা নেই',
-              message: 'পণ্যের পাতায় "বার্তা" চাপ দিয়ে বিক্রেতার সাথে কথা বলুন।',
+              title: 'এখনো কোনো মেসেজ নেই',
+              message: 'পণ্যের পাতায় "মেসেজ" চাপ দিয়ে বিক্রেতার সাথে কথা বলুন।',
               actions: [
                 FilledButton(
                   onPressed: () => context.go('/home'),
@@ -60,9 +60,7 @@ class _ConversationTile extends StatelessWidget {
     final mine = last?.senderId == AppConstants.currentUserId;
     final preview = last == null
         ? 'কথোপকথন শুরু করুন'
-        : last.type == MessageType.product
-            ? '📦 একটি পণ্য শেয়ার করা হয়েছে'
-            : '${mine ? 'আপনি: ' : ''}${last.text}';
+        : '${mine ? 'আপনি: ' : ''}${last.preview}';
     final unread = c.unreadCount > 0;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),

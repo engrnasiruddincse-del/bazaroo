@@ -140,7 +140,7 @@ List<Conversation> seedConversations() => [
 List<AppNotification> seedNotifications() => [
       AppNotification(id: 'n1', title: 'অর্ডার নিশ্চিত', body: 'আপনার অর্ডার নিশ্চিত হয়েছে। নকশি পিঠা শীঘ্রই প্রস্তুত হবে।',
           type: NotificationType.order, createdAt: _h(1), route: '/order/o1004'),
-      AppNotification(id: 'n2', title: 'নতুন বার্তা', body: 'নতুন একটি বার্তা এসেছে। পদ্মা মৎস্য ভান্ডার আপনাকে লিখেছে।',
+      AppNotification(id: 'n2', title: 'নতুন মেসেজ', body: 'নতুন একটি মেসেজ এসেছে। পদ্মা মৎস্য ভান্ডার আপনাকে লিখেছে।',
           type: NotificationType.message, createdAt: _h(2), route: '/chat/c1'),
       AppNotification(id: 'n3', title: 'ক্রেতা আগ্রহী', body: 'আপনার পণ্যের বিষয়ে একজন ক্রেতা আগ্রহী। মিষ্টি কুমড়া নিয়ে জানতে চেয়েছেন।',
           type: NotificationType.interest, createdAt: _h(3), route: '/chat/c3'),

@@ -8,13 +8,13 @@ import '../../products/widgets/product_actions.dart';
 
 const _faqs = [
   ('কীভাবে পণ্য বিক্রি করব?',
-      'নিচের মাঝের "বিক্রি করুন" বোতামে চাপ দিন। ছবি, নাম, দাম ও এলাকা দিয়ে "পণ্য প্রকাশ করুন" চাপলেই আপনার পণ্য সবাই দেখতে পাবে।'),
+      'নিচের মাঝের ➕ বোতামে চাপ দিয়ে "কথা বলে বা ছবি দিয়ে বিক্রি" বেছে নিন। মাইকে চাপ দিয়ে বলুন, যেমন: "আমার ২০টি ডিম আছে, প্রতিটি ১২ টাকা"। ঠিক আছে দেখে "বিক্রির জন্য দিন" চাপুন।'),
   ('কাছের পণ্য কীভাবে দেখব?',
       'হোম পেজের উপরে আপনার এলাকা দেখানো আছে। লোকেশন চালু করলে "আপনার আশেপাশের পণ্য" অংশে দূরত্বসহ কাছের পণ্য দেখাবে।'),
   ('টাকা কীভাবে দেব?',
       'এই সংস্করণে ক্যাশ অন ডেলিভারি – পণ্য হাতে পেয়ে টাকা দিন। পণ্য না পেয়ে অগ্রিম টাকা পাঠাবেন না।'),
   ('অর্ডার কীভাবে বাতিল করব?',
-      'অর্ডার → আমার কেনাকাটা থেকে অর্ডারটি খুলুন। বিক্রেতা প্রস্তুত শুরু করার আগে "অর্ডার বাতিল করুন" চাপুন।'),
+      'অর্ডার → আমার কেনাকাটা থেকে অর্ডারটি খুলুন। বিক্রেতা পণ্য প্রস্তুত করার আগে "অর্ডার বাতিল করুন" চাপুন।'),
   ('পাসওয়ার্ড ভুলে গেলে কী করব?',
       'প্রবেশ পাতায় "পাসওয়ার্ড ভুলে গেছেন?" চাপুন। মোবাইল নম্বরে OTP যাচাই করে নতুন পাসওয়ার্ড দিন।'),
   ('প্রতারণা দেখলে কী করব?',
@@ -34,32 +34,26 @@ class HelpScreen extends StatelessWidget {
         children: [
           SurfaceCard(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text('আমরা সাহায্য করতে প্রস্তুত 🤝', style: t.titleMedium),
                 const SizedBox(height: 4),
                 Text('প্রতিদিন সকাল ৯টা থেকে রাত ৯টা', style: t.bodySmall),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () => confirmAndCall(
-                            context, 'বাজারু হেল্পলাইন', AppConstants.supportPhone),
-                        icon: const Icon(Icons.call_rounded),
-                        label: const Text('হেল্পলাইনে কল'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => showAppSnack(context,
-                            'ইমেইল: help@bazaroo.com.bd (ডেমো)'),
-                        icon: const Icon(Icons.email_outlined),
-                        label: const Text('ইমেইল'),
-                      ),
-                    ),
-                  ],
+                AppButton(
+                  label: 'এক চাপে কল করুন',
+                  icon: Icons.call_rounded,
+                  onPressed: () => openDialer(
+                      context, 'বাজারু হেল্পলাইন', AppConstants.supportPhone),
+                ),
+                const SizedBox(height: 8),
+                Center(
+                  child: TextButton.icon(
+                    onPressed: () => showAppSnack(
+                        context, 'ইমেইল: help@bazaroo.com.bd (ডেমো)'),
+                    icon: const Icon(Icons.email_outlined),
+                    label: const Text('ইমেইল'),
+                  ),
                 ),
               ],
             ),

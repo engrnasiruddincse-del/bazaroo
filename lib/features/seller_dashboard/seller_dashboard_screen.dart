@@ -108,19 +108,19 @@ class SellerDashboardScreen extends ConsumerWidget {
                           value: sales.length,
                           icon: Icons.receipt_long_rounded,
                           color: AppColors.secondaryDark,
-                          onTap: () => context.go('/orders?tab=sales')),
+                          onTap: () => context.push('/orders?tab=sales')),
                       _StatCard(
                           label: 'সম্পন্ন অর্ডার',
                           value: completed.length,
                           icon: Icons.task_alt_rounded,
                           color: const Color(0xFF7C3AED),
-                          onTap: () => context.go('/orders?tab=sales')),
+                          onTap: () => context.push('/orders?tab=sales')),
                     ],
                   ),
                   if (pending > 0) ...[
                     const SizedBox(height: 12),
                     SurfaceCard(
-                      onTap: () => context.go('/orders?tab=sales'),
+                      onTap: () => context.push('/orders?tab=sales'),
                       padding: const EdgeInsets.all(14),
                       child: Row(
                         children: [
@@ -139,7 +139,7 @@ class SellerDashboardScreen extends ConsumerWidget {
                   ],
                   SectionHeaderInline(
                     title: 'সাম্প্রতিক অর্ডার',
-                    onSeeAll: () => context.go('/orders?tab=sales'),
+                    onSeeAll: () => context.push('/orders?tab=sales'),
                   ),
                   if (sales.isEmpty)
                     const EmptyState(

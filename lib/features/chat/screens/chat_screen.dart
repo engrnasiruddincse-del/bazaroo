@@ -2,15 +2,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/constants/app_constants.dart';
+import '../../../core/services/voice_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/bn_format.dart';
 import '../../../core/widgets/app_image.dart';
 import '../../../core/widgets/category_visuals.dart';
+import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/states.dart';
 import '../../../data/models/chat.dart';
+import '../../location/location_controller.dart';
+import '../../location/widgets/location_picker_sheet.dart';
 import '../../products/products_controller.dart';
+import '../../products/widgets/product_actions.dart';
 import '../chat_controller.dart';
+import '../widgets/chat_composer.dart';
+import '../widgets/message_bubble.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key, required this.conversationId});
@@ -21,7 +27,6 @@ class ChatScreen extends ConsumerStatefulWidget {
 }
 
 class _ChatScreenState extends ConsumerState<ChatScreen> {
-  final _input = TextEditingController();
   late final ChatController _controller;
 
   @override
@@ -32,7 +37,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _controller.markRead(widget.conversationId);
     });
-    _input.addListener(() => setState(() {}));
   }
 
   @override
@@ -40,19 +44,51 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (_controller.openConversationId == widget.conversationId) {
       _controller.openConversationId = null;
     }
-    _input.dispose();
     super.dispose();
   }
 
-  void _send() {
-    final text = _input.text.trim();
-    if (text.isEmpty) return;
-    _controller.send(widget.conversationId, text);
-    _input.clear();
+  Future<void> _price(Conversation conv, MessageType type) async {
+    final productId = conv.currentProductId;
+    final product =
+        productId == null ? null : ref.read(productByIdProvider(productId));
+    final lastOffer = conv.messages
+        .where((m) => m.type == MessageType.offer)
+        .lastOrNull
+        ?.amount;
+    final amount = await showDialog<double>(
+      context: context,
+      builder: (_) => _PriceDialog(
+        title: type == MessageType.deal ? 'ডিল ফাইনাল করুন' : 'দামের অফার দিন',
+        unit: product?.unit,
+        initial: type == MessageType.deal ? lastOffer ?? product?.price : null,
+      ),
+    );
+    if (amount == null || !mounted) return;
+    await _controller.send(widget.conversationId, '',
+        type: type, amount: amount);
+  }
+
+  Future<void> _location() async {
+    final loc = ref.read(locationControllerProvider).location;
+    if (loc == null) {
+      showAppSnack(context, 'আগে আপনার এলাকা নির্বাচন করুন');
+      await showLocationPicker(context);
+      return;
+    }
+    final ok = await showConfirmDialog(context,
+        title: 'এলাকা পাঠাবেন?',
+        message: '${loc.fullLabel}\n\nশুধু এলাকার নাম যাবে, সঠিক অবস্থান নয়।',
+        confirmLabel: 'পাঠান',
+        icon: Icons.location_on_rounded);
+    if (!ok || !mounted) return;
+    await _controller.send(widget.conversationId, loc.fullLabel,
+        type: MessageType.location);
   }
 
   @override
   Widget build(BuildContext context) {
+    // Holding the player here stops playback when the chat closes.
+    ref.listen(voicePlayerProvider, (_, _) {});
     final async = ref.watch(chatControllerProvider);
     final conv = async.asData?.value
         .where((c) => c.id == widget.conversationId)
@@ -66,18 +102,24 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         body: const EmptyState(emoji: '💬', title: 'কথোপকথনটি পাওয়া যায়নি'),
       );
     }
+    final t = Theme.of(context).textTheme;
     final messages = conv.messages.reversed.toList();
+    final person = ref.watch(sellerByIdProvider(conv.otherUserId));
+    final productId = conv.currentProductId;
+    final product =
+        productId == null ? null : ref.watch(productByIdProvider(productId));
 
     return Scaffold(
+      backgroundColor: const Color(0xFFEFF6F2),
       appBar: AppBar(
         titleSpacing: 0,
         title: InkWell(
-          onTap: conv.otherUserId.startsWith('s')
-              ? () => context.push('/seller/${conv.otherUserId}')
-              : null,
+          onTap: person == null
+              ? null
+              : () => context.push('/seller/${conv.otherUserId}'),
           child: Row(
             children: [
-              AppAvatar(url: conv.otherAvatar, size: 38, name: conv.otherName),
+              AppAvatar(url: conv.otherAvatar, size: 42, name: conv.otherName),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -86,117 +128,139 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     Text(conv.otherName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleMedium),
-                    Text('সাধারণত দ্রুত উত্তর দেন',
-                        style: Theme.of(context).textTheme.bodySmall),
+                        style: t.titleMedium),
+                    if (person != null)
+                      Text(person.locationLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.bodySmall),
                   ],
                 ),
               ),
             ],
           ),
         ),
+        actions: [
+          if (person != null)
+            IconButton(
+              tooltip: 'কল করুন',
+              onPressed: () =>
+                  openDialer(context, person.name, person.phone),
+              icon: const Icon(Icons.call_outlined, color: AppColors.primary),
+            ),
+          const SizedBox(width: 4),
+        ],
       ),
       body: Column(
         children: [
-          Container(
-            width: double.infinity,
-            color: AppColors.secondaryLight,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: const Text(
-              'নিরাপত্তা: পণ্য হাতে না পেয়ে অগ্রিম টাকা পাঠাবেন না।',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: Color(0xFF7A4A00)),
+          if (product != null)
+            Material(
+              color: AppColors.surface,
+              child: InkWell(
+                onTap: () => context.push('/product/${product.id}'),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 12, 10),
+                  child: Row(
+                    children: [
+                      AppImage(product.primaryImage,
+                          width: 46,
+                          height: 46,
+                          borderRadius: BorderRadius.circular(Radii.md),
+                          fallbackEmoji: emojiFor(product.categoryId)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(product.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: t.titleSmall),
+                            Text(
+                                '${Bn.currency(product.price)} / ${product.unit}',
+                                style: t.titleSmall
+                                    ?.copyWith(color: AppColors.primaryDark)),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right_rounded,
+                          color: AppColors.textSubtle),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
           Expanded(
-            child: messages.isEmpty
-                ? const EmptyState(
-                    emoji: '👋',
-                    title: 'কথোপকথন শুরু করুন',
-                    message: 'পণ্য, দাম বা ডেলিভারি নিয়ে প্রশ্ন করুন।',
-                  )
-                : ListView.builder(
-                    reverse: true,
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-                    itemCount: messages.length,
-                    itemBuilder: (_, i) {
-                      final m = messages[i];
-                      final older = i + 1 < messages.length ? messages[i + 1] : null;
-                      final showDate = older == null ||
-                          older.sentAt.day != m.sentAt.day ||
-                          older.sentAt.month != m.sentAt.month;
-                      return Column(
-                        children: [
-                          if (showDate) _DateChip(date: m.sentAt),
-                          _Bubble(message: m),
-                        ],
-                      );
-                    },
-                  ),
-          ),
-          if (messages.isEmpty || messages.length < 3)
-            SizedBox(
-              height: 44,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                children: [
-                  for (final q in const [
-                    'পণ্যটি কি এখনো আছে?',
-                    'দাম কিছু কমানো যাবে?',
-                    'ডেলিভারি কবে পাব?',
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ActionChip(
-                        label: Text(q),
-                        onPressed: () =>
-                            _controller.send(widget.conversationId, q),
-                      ),
-                    ),
-                ],
-              ),
+            child: ListView.builder(
+              reverse: true,
+              padding: const EdgeInsets.all(12),
+              itemCount: messages.length + 1,
+              itemBuilder: (_, i) {
+                if (i == messages.length) return const _SafetyNote();
+                final m = messages[i];
+                final older =
+                    i + 1 < messages.length ? messages[i + 1] : null;
+                final showDate = older == null ||
+                    !DateUtils.isSameDay(older.sentAt, m.sentAt);
+                return Column(
+                  children: [
+                    if (showDate) _DateChip(date: m.sentAt),
+                    MessageBubble(message: m),
+                  ],
+                );
+              },
             ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 6, 8, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _input,
-                      minLines: 1,
-                      maxLines: 4,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => _send(),
-                      decoration: InputDecoration(
-                        hintText: 'বার্তা লিখুন...',
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 10),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide: const BorderSide(color: AppColors.border),
+          ),
+          Container(
+            color: AppColors.surface,
+            child: Column(
+              children: [
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),
+                  child: Row(
+                    children: [
+                      for (final (icon, label, action) in [
+                        (
+                          Icons.sell_outlined,
+                          'অফার করুন',
+                          () => _price(conv, MessageType.offer)
                         ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide: const BorderSide(color: AppColors.border),
+                        (
+                          Icons.handshake_outlined,
+                          'ডিল ফাইনাল',
+                          () => _price(conv, MessageType.deal)
                         ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide: const BorderSide(color: AppColors.primary),
+                        (Icons.location_on_outlined, 'লোকেশন', _location),
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ActionChip(
+                            avatar:
+                                Icon(icon, size: 18, color: AppColors.primary),
+                            label: Text(label),
+                            onPressed: action,
+                          ),
                         ),
-                      ),
-                    ),
+                      if (product != null && messages.length < 3)
+                        for (final q in const [
+                          'পণ্যটি কি এখনো আছে?',
+                          'দাম কিছু কমানো যাবে?',
+                          'ডেলিভারি কবে পাব?',
+                        ])
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ActionChip(
+                              label: Text(q),
+                              onPressed: () =>
+                                  _controller.send(widget.conversationId, q),
+                            ),
+                          ),
+                    ],
                   ),
-                  const SizedBox(width: 6),
-                  IconButton.filled(
-                    tooltip: 'পাঠান',
-                    onPressed: _input.text.trim().isEmpty ? null : _send,
-                    icon: const Icon(Icons.send_rounded),
-                  ),
-                ],
-              ),
+                ),
+                ChatComposer(conversationId: widget.conversationId),
+              ],
             ),
           ),
         ],
@@ -205,133 +269,102 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 }
 
+class _SafetyNote extends StatelessWidget {
+  const _SafetyNote();
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: AppColors.secondaryLight,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.shield_outlined, size: 18, color: Color(0xFF7A4A00)),
+              SizedBox(width: 8),
+              Flexible(
+                child: Text('পণ্য হাতে না পেয়ে অগ্রিম টাকা পাঠাবেন না।',
+                    style: TextStyle(fontSize: 13, color: Color(0xFF7A4A00))),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
 class _DateChip extends StatelessWidget {
   const _DateChip({required this.date});
   final DateTime date;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceMuted,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(Bn.date(date), style: Theme.of(context).textTheme.bodySmall),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Text(
+            DateUtils.isSameDay(date, DateTime.now()) ? 'আজ' : Bn.date(date),
+            style: Theme.of(context).textTheme.bodySmall),
+      );
 }
 
-class _Bubble extends ConsumerWidget {
-  const _Bubble({required this.message});
-  final ChatMessage message;
+class _PriceDialog extends StatefulWidget {
+  const _PriceDialog({required this.title, this.unit, this.initial});
+  final String title;
+  final String? unit;
+  final double? initial;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final mine = message.senderId == AppConstants.currentUserId;
-    final maxW = MediaQuery.sizeOf(context).width * 0.75;
-    Widget content;
-    if (message.type == MessageType.product && message.productId != null) {
-      final p = ref.watch(productByIdProvider(message.productId!));
-      content = InkWell(
-        onTap: p == null ? null : () => context.push('/product/${p.id}'),
-        child: Container(
-          width: 230,
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: p == null
-              ? const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: Text('পণ্যটি আর পাওয়া যাচ্ছে না'),
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AspectRatio(
-                      aspectRatio: 16 / 9,
-                      child: AppImage(p.primaryImage,
-                          fallbackEmoji: emojiFor(p.categoryId)),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(p.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleSmall),
-                          Text('${Bn.currency(p.price)} / ${p.unit}',
-                              style: const TextStyle(
-                                  color: AppColors.primaryDark,
-                                  fontWeight: FontWeight.w700)),
-                          const SizedBox(height: 4),
-                          const Text('পণ্যটি দেখুন →',
-                              style: TextStyle(
-                                  color: AppColors.primary, fontSize: 12)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-        ),
-      );
-    } else {
-      content = Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: BoxDecoration(
-          color: mine ? AppColors.primary : AppColors.surface,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(18),
-            topRight: const Radius.circular(18),
-            bottomLeft: Radius.circular(mine ? 18 : 4),
-            bottomRight: Radius.circular(mine ? 4 : 18),
-          ),
-          boxShadow: mine ? null : AppShadows.soft,
-        ),
-        child: Text(
-          message.text,
-          style: TextStyle(
-              color: mine ? Colors.white : AppColors.text, fontSize: 15, height: 1.4),
-        ),
-      );
-    }
-    return Align(
-      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: maxW),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
-          child: Column(
-            crossAxisAlignment:
-                mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-            children: [
-              content,
-              const SizedBox(height: 2),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(Bn.time(message.sentAt),
-                      style: const TextStyle(
-                          fontSize: 11, color: AppColors.textSubtle)),
-                  if (mine) ...[
-                    const SizedBox(width: 3),
-                    const Icon(Icons.done_all_rounded,
-                        size: 14, color: AppColors.primary),
-                  ],
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  State<_PriceDialog> createState() => _PriceDialogState();
+}
+
+class _PriceDialogState extends State<_PriceDialog> {
+  late final _amount = TextEditingController(
+      text: widget.initial == null
+          ? ''
+          : Bn.number(widget.initial!).replaceAll(',', ''));
+  String? _error;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
   }
+
+  void _submit() {
+    final v = Bn.parseNumber(_amount.text);
+    if (v == null || !v.isFinite || v <= 0) {
+      setState(() => _error = 'সঠিক দাম লিখুন');
+      return;
+    }
+    Navigator.pop(context, v);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(widget.title),
+        content: TextField(
+          controller: _amount,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onSubmitted: (_) => _submit(),
+          decoration: InputDecoration(
+            prefixText: '৳ ',
+            labelText:
+                widget.unit == null ? 'দাম' : 'দাম (প্রতি ${widget.unit})',
+            errorText: _error,
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('বাতিল')),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(96, 46)),
+            onPressed: _submit,
+            child: const Text('পাঠান'),
+          ),
+        ],
+      );
 }

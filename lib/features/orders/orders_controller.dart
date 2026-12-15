@@ -9,6 +9,7 @@ import '../../data/repositories/interfaces/order_repository.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../authentication/auth_controller.dart';
 import '../notifications/notifications_controller.dart';
+import '../products/products_controller.dart';
 
 class OrdersController extends AsyncNotifier<List<Order>> {
   OrderRepository get _repo => ref.read(orderRepositoryProvider);
@@ -57,6 +58,34 @@ class OrdersController extends AsyncNotifier<List<Order>> {
           route: '/order/${saved.id}',
         );
     return saved;
+  }
+
+  /// Demo only: a made-up customer orders one of the user's products, so the
+  /// selling side can be tried without a server.
+  Future<void> addSampleSale() async {
+    await ref.read(productsControllerProvider.future);
+    final p = ref.read(myProductsProvider).where((p) => p.isActive).firstOrNull;
+    final now = DateTime.now();
+    final saved = await _repo.placeOrder(Order(
+      id: 'o${now.millisecondsSinceEpoch % 100000}',
+      productId: p?.id ?? '',
+      productName: p?.name ?? 'দেশি ডিম',
+      productImage: p?.primaryImage ?? '',
+      unit: p?.unit ?? 'ডজন',
+      quantity: 2,
+      unitPrice: p?.price ?? 150,
+      buyerId: 'demo_customer',
+      buyerName: 'ডেমো গ্রাহক',
+      buyerPhone: '01700000000',
+      sellerId: AppConstants.currentUserId,
+      sellerName: ref.read(authControllerProvider)?.name ?? '',
+      status: OrderStatus.pending,
+      createdAt: now,
+      history: [OrderEvent(OrderStatus.pending, now)],
+      deliveryAddress: 'বাজারের পাশে',
+      note: 'এটি শেখার জন্য নমুনা অর্ডার।',
+    ));
+    state = AsyncData([saved, ..._current]);
   }
 
   Future<void> updateStatus(String orderId, OrderStatus status) async {

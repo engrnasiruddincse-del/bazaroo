@@ -5,8 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../orders/orders_controller.dart';
 import '../../data/models/order.dart';
+import '../seller_mode/order_announcer.dart';
+import '../services/services_controller.dart';
 
-/// Bottom navigation with a raised central "বিক্রি করুন" button.
+/// Bottom navigation with a raised central "যোগ করুন" button.
 /// Each tab keeps its own navigation stack and scroll state.
 class MainShell extends ConsumerWidget {
   const MainShell({super.key, required this.shell});
@@ -20,6 +22,8 @@ class MainShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(orderAnnouncerProvider);
+    final pendingBookings = ref.watch(pendingIncomingBookingsProvider);
     final pendingSales = ref.watch(salesProvider).asData?.value
             .where((o) => o.status == OrderStatus.pending)
             .length ??
@@ -53,32 +57,31 @@ class MainShell extends ConsumerWidget {
                   onTap: () => _go(0),
                 ),
                 _NavItem(
-                  icon: Icons.grid_view_outlined,
-                  activeIcon: Icons.grid_view_rounded,
-                  label: 'ক্যাটাগরি',
+                  icon: Icons.article_outlined,
+                  activeIcon: Icons.article_rounded,
+                  label: 'পোস্ট',
                   selected: shell.currentIndex == 1,
                   onTap: () => _go(1),
                 ),
                 Expanded(
-                  child: _SellButton(
-                    selected: shell.currentIndex == 2,
-                    onTap: () => _go(2),
+                  child: _AddButton(
+                    onTap: () => _showAddSheet(context),
                   ),
                 ),
                 _NavItem(
-                  icon: Icons.receipt_long_outlined,
-                  activeIcon: Icons.receipt_long_rounded,
-                  label: 'অর্ডার',
-                  selected: shell.currentIndex == 3,
-                  badge: pendingSales,
-                  onTap: () => _go(3),
+                  icon: Icons.home_repair_service_outlined,
+                  activeIcon: Icons.home_repair_service_rounded,
+                  label: 'সেবা',
+                  selected: shell.currentIndex == 2,
+                  onTap: () => _go(2),
                 ),
                 _NavItem(
                   icon: Icons.person_outline_rounded,
                   activeIcon: Icons.person_rounded,
                   label: 'প্রোফাইল',
-                  selected: shell.currentIndex == 4,
-                  onTap: () => _go(4),
+                  selected: shell.currentIndex == 3,
+                  badge: pendingSales + pendingBookings,
+                  onTap: () => _go(3),
                 ),
               ],
             ),
@@ -87,6 +90,43 @@ class MainShell extends ConsumerWidget {
       ),
     );
   }
+}
+
+Future<void> _showAddSheet(BuildContext context) {
+  return showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    builder: (ctx) => SafeArea(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (icon, title, subtitle, route) in const [
+              (Icons.mic_rounded, 'কথা বলে বা ছবি দিয়ে বিক্রি',
+                  'সবচেয়ে সহজ, লিখতে হবে না', '/quick-sell'),
+              (Icons.sell_rounded, 'পণ্য বিক্রি করুন',
+                  'ছবি ও দাম দিয়ে পণ্য প্রকাশ করুন', '/add-product'),
+              (Icons.storefront_rounded, 'সেবা বা দোকান যোগ করুন',
+                  'পার্লার, মেকানিক, মুদি দোকান, যেকোনো ব্যবসা', '/add-business'),
+              (Icons.article_rounded, 'পোস্ট করুন',
+                  'প্রশ্ন, পরামর্শ বা যা লাগবে', '/new-post'),
+            ])
+              ListTile(
+                leading: Icon(icon, color: AppColors.primary),
+                title: Text(title),
+                subtitle: Text(subtitle),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  context.push(route);
+                },
+              ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _NavItem extends StatelessWidget {
@@ -148,16 +188,15 @@ class _NavItem extends StatelessWidget {
   }
 }
 
-class _SellButton extends StatelessWidget {
-  const _SellButton({required this.selected, required this.onTap});
-  final bool selected;
+class _AddButton extends StatelessWidget {
+  const _AddButton({required this.onTap});
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'বিক্রি করুন',
+      label: 'যোগ করুন',
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
@@ -168,10 +207,7 @@ class _SellButton extends StatelessWidget {
             // Raised circle sits partly above the bar.
             Positioned(
               top: -14,
-              child: AnimatedScale(
-                scale: selected ? 1.06 : 1,
-                duration: const Duration(milliseconds: 200),
-                child: Container(
+              child: Container(
                   width: 56,
                   height: 56,
                   decoration: BoxDecoration(
@@ -188,7 +224,6 @@ class _SellButton extends StatelessWidget {
                   ),
                   child: const Icon(Icons.add_rounded,
                       color: Colors.white, size: 32),
-                ),
               ),
             ),
             Positioned(
@@ -196,7 +231,7 @@ class _SellButton extends StatelessWidget {
               right: 0,
               bottom: 8,
               child: Text(
-                'বিক্রি করুন',
+                'যোগ করুন',
                 maxLines: 1,
                 textAlign: TextAlign.center,
                 overflow: TextOverflow.visible,
@@ -204,7 +239,7 @@ class _SellButton extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: selected ? AppColors.secondaryDark : AppColors.text,
+                  color: AppColors.text,
                 ),
               ),
             ),

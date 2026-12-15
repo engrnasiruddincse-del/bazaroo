@@ -6,6 +6,7 @@ import '../../../core/utils/bn_format.dart';
 import '../../../core/widgets/app_image.dart';
 import '../../../core/widgets/common.dart';
 import '../../../data/models/order.dart';
+import 'order_steps.dart';
 
 class OrderCard extends StatelessWidget {
   const OrderCard({super.key, required this.order, required this.asSeller});
@@ -73,6 +74,12 @@ class OrderCard extends StatelessWidget {
               ),
             ],
           ),
+          if (asSeller && order.status.isOpen) ...[
+            const SizedBox(height: 12),
+            OrderSteps(status: order.status, asSeller: true),
+            const SizedBox(height: 12),
+            SellerOrderActions(order: order),
+          ],
         ],
       ),
     );
