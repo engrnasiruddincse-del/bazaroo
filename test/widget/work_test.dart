@@ -14,11 +14,14 @@ import 'package:bazaroo/features/maps/places.dart';
 import 'package:bazaroo/features/work/trip_screens.dart';
 import 'package:bazaroo/data/repositories/repository_providers.dart';
 import 'package:bazaroo/features/orders/orders_controller.dart';
+import 'package:bazaroo/core/config/app_config.dart';
 import 'package:bazaroo/core/constants/commission.dart';
+import 'package:bazaroo/features/orders/delivery_quote.dart';
 import 'package:bazaroo/data/models/job.dart';
 import 'package:bazaroo/features/work/earnings.dart';
 import 'package:bazaroo/features/work/jobs_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
@@ -99,7 +102,8 @@ void main() {
   });
 
   Future<ProviderContainer> open(WidgetTester tester, String route,
-      {Map<String, Object> saved = const {}, LatLng? gps = _home}) async {
+      {Map<String, Object> saved = const {}, LatLng? gps = _home,
+      List<Override> more = const []}) async {
     SharedPreferences.setMockInitialValues({
       LocalStorage.kOnboardingDone: true,
       LocalStorage.kLocationPromptSeen: true,
@@ -117,6 +121,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(ProviderScope(
       overrides: [
+        ...more,
         sharedPreferencesProvider.overrideWithValue(sp),
         locationServiceProvider.overrideWithValue(_Gps(gps)),
         mapServiceProvider.overrideWithValue(maps),
@@ -156,6 +161,7 @@ void main() {
       expect(work.earningsOn(gross), gross - share);
     }
     expect(Pricing.tripFare('ridecng', 7.5), 200);
+    expect(Pricing.tripFare('ridecng', 7.5, city: true, minutes: 20), 220);
   });
 
   testWidgets('sign up as rider, deliver, and see the income', (tester) async {
@@ -185,9 +191,10 @@ void main() {
       LocalStorage.kWorkerProfile: worker,
       LocalStorage.kCommissionPaid: -Pricing.maxOwed,
     });
-    await tester.tap(find.text('কাজটি নেব').first);
+    await tester.tap(find.textContaining('ভাড়ায় রাজি').first);
     await settle(tester);
     expect(c.read(myJobsProvider), isEmpty);
+    expect(c.read(jobsControllerProvider).requireValue.every((j) => j.offers.isEmpty), isTrue);
     expect(find.textContaining('শোধ করলে আবার কাজ'), findsOneWidget);
     await tester.pump(const Duration(seconds: 10));
   });
@@ -262,21 +269,49 @@ void main() {
     final c = await open(tester, '/book-trip?vehicle=ridecng');
     expect(find.text('মিরপুর-১০, ঢাকা'), findsOneWidget, reason: 'from GPS');
     await chooseStation(tester);
-    expect(find.textContaining('১২.৮ কিমি'), findsOneWidget);
+    expect(find.textContaining('১২.৮ কিমি •'), findsOneWidget);
     expect(find.textContaining('১ ঘণ্টা ৫ মিনিট'), findsOneWidget);
-    expect(find.text('৳২২০'), findsOneWidget, reason: 'bike fare');
-    await tester.tap(find.text('চালক খুঁজুন • ৳৩১০'));
+    expect(find.text('৳২৫০'), findsOneWidget, reason: 'bike fare');
+    expect(find.text('নসিমন ও করিমন'), findsNothing, reason: 'in Dhaka');
+    expect(find.textContaining('৬৫ মিনিট ৳৬৫'), findsOneWidget);
+    expect(find.text('এই দামে চালক পাওয়া সহজ'), findsOneWidget);
+    for (var i = 0; i < 5; i++) {
+      await tester.tap(find.byTooltip('দাম কমান'));
+      await tester.pump();
+    }
+    expect(find.text('কম দাম, চালক না-ও পেতে পারেন'), findsOneWidget);
+    await tester.tap(find.text('চালক খুঁজুন • ৳৩২০'));
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump(const Duration(milliseconds: 700));
     await settle(tester);
 
     Job trip() => c.read(myTripsProvider).single;
     expect((trip().price, trip().km, trip().status),
-        (310, 12.8, JobStatus.open));
+        (320, 12.8, JobStatus.open));
+    expect(trip().suggested, 370);
+    expect(trip().offers.map((o) => o.price), [370, 390, 430]);
+    expect(find.text('আপনার দামে রাজি'), findsNothing);
     expect(trip().startCode, matches(RegExp(r'^\d{4}$')));
     expect(c.read(savedPlacesProvider).recent.single.name, 'কমলাপুর');
 
-    await tester.tap(find.text('ডেমো: পরের ধাপ দেখুন'));
+    // Offering more makes a driver agree.
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byTooltip('দাম বাড়ান'));
+      await tester.pump();
+    }
+    await tester.tap(find.text('নতুন দাম জানান'));
     await settle(tester);
-    expect(find.text('ঢাকা মেট্রো-থ ১১-২৩৪৫'), findsOneWidget);
+    expect(trip().price, 350);
+    expect(find.text('আপনার দামে রাজি'), findsOneWidget);
+    expect(Job.fromJson(trip().toJson()).offers, hasLength(3));
+
+    await tester.tap(find.text('এই চালককে নিন').first);
+    await settle(tester);
+    await tester.tap(find.text('হ্যাঁ, যাব'));
+    await settle(tester);
+    expect((trip().status, trip().price, trip().offers.length),
+        (JobStatus.accepted, 350, 0));
+    expect(find.text('ঢাকা মেট্রো-থ ১১-১২৩৪'), findsOneWidget);
     expect(find.text('যাত্রা শুরুর কোড'), findsOneWidget);
     expect(find.text('বিপদে ৯৯৯ এ কল করুন'), findsOneWidget);
     final message = tripMessage(trip());
@@ -361,8 +396,19 @@ void main() {
     expect(find.textContaining('আপনার থেকে প্রায় ৫০ মিটার'), findsOneWidget);
     final first = tester.getTopLeft(find.text('বাইক রাইড')).dy;
     expect(first, lessThan(tester.getTopLeft(find.text('টমেটো × ৫ কেজি')).dy));
-    await tester.tap(find.text('কাজটি নেব').first);
+    // The passenger said 100, the app 110. This driver wants 120.
+    await tester.tap(find.text('অন্য দাম বলুন').first);
     await settle(tester);
+    await tester.tap(find.byTooltip('দাম বাড়ান'));
+    await tester.pump();
+    expect(find.textContaining('আপনি পাবেন ৳১০৮'), findsOneWidget);
+    await tester.tap(find.text('এই দাম জানান'));
+    await settle(tester);
+    expect(find.textContaining('আপনি ৳১২০ বলেছেন'), findsOneWidget);
+    expect(c.read(myJobsProvider), isEmpty, reason: 'the passenger decides');
+    await tester.tap(find.text('ডেমো: যাত্রী রাজি হলেন'));
+    await settle(tester);
+    expect(c.read(myJobsProvider).single.price, 120);
     expect(find.text('যাত্রীর কাছে যাওয়ার পথ'), findsOneWidget);
     Job trip() => c.read(myJobsProvider).single;
     expect(trip().workerPlate, 'ঢাকা মেট্রো-হ ১');
@@ -397,12 +443,51 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
-  test('delivery is charged by distance, within limits', () {
-    double fee(double? km, {bool same = true}) =>
-        Pricing.deliveryFee(km: km, sameDistrict: same);
-    expect([fee(1), fee(5), fee(8), fee(12), fee(200)],
-        [80, 80, 110, 150, 150]);
-    expect([fee(null), fee(null, same: false)], [80, 150]);
+  test('fares: village and city, lowest fare and allowed range', () {
+    expect(Pricing.tripFare('ride', 0.5), 50, reason: 'never below minimum');
+    expect(Pricing.tripFare('ride', 5, minutes: 40), 100,
+        reason: 'no waiting in traffic outside cities');
+    expect(Pricing.tripFare('ride', 5, minutes: 40, city: true), 120);
+    expect(Pricing.fareRange(110), (low: 90.0, high: 140.0, step: 10.0));
+    expect(Pricing.fareRange(50), (low: 40.0, high: 65.0, step: 5.0));
+    expect(isCity(const LatLng(23.8069, 90.3687)), isTrue, reason: 'মিরপুর');
+    expect(isCity(const LatLng(24.6667, 89.4167)), isFalse, reason: 'শেরপুর');
+    expect(Pricing.vehiclesFor(city: false).first, 'easybike');
+    for (final id in [
+      ...Pricing.vehiclesFor(city: true),
+      ...Pricing.vehiclesFor(city: false),
+    ]) {
+      expect(Pricing.tripFares, contains(id));
+    }
+  });
+
+  test('delivery depends on distance, weight and district', () {
+    (DeliveryMode, double, String?) q(double kg,
+        {double? km, bool same = true, double? rough}) {
+      final d =
+          deliveryQuote(kg: kg, km: km, sameDistrict: same, roughKm: rough);
+      return (d.mode, d.fee, d.vehicleId);
+    }
+
+    expect(q(1, km: 1), (DeliveryMode.rider, 80, null));
+    expect(q(2, km: 8), (DeliveryMode.rider, 110, null));
+    expect(q(5), (DeliveryMode.rider, 125, null));
+    expect(q(40, km: 5), (DeliveryMode.vehicle, 180, 'van'));
+    expect(q(1000, km: 10), (DeliveryMode.vehicle, 1300, 'truck'));
+    expect(q(1, same: false), (DeliveryMode.courier, 150, null));
+    expect(q(10, km: 200), (DeliveryMode.courier, 350, null));
+    expect(q(400, same: false, rough: 200),
+        (DeliveryMode.vehicle, 10800, 'truck'));
+    expect(q(400, same: false).$1, DeliveryMode.none);
+    // More weight never costs less.
+    for (final km in [2.0, 10.0, 25.0]) {
+      var last = 0.0;
+      for (var kg = 1.0; kg < 400; kg++) {
+        final fee = q(kg, km: km).$2;
+        expect(fee, greaterThanOrEqualTo(last), reason: '$kg kg, $km km');
+        last = fee;
+      }
+    }
   });
 
   test('reads place search, only Bangladesh and no doubles', () {
@@ -431,6 +516,57 @@ void main() {
     await tester.tap(find.text('অর্ডার নিশ্চিত করুন'));
     await settle(tester);
     expect(c.read(purchasesProvider).requireValue.first.homeDelivery, isFalse);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('goods for another district go by courier', (tester) async {
+    final c = await open(tester, '/product/p12', saved: {
+      LocalStorage.kSelectedLocation:
+          '{"source":"gps","latitude":25.74,"longitude":89.25,"area":"রংপুর","district":"রংপুর","division":"রংপুর"}',
+      LocalStorage.kReadOrders: false,
+    });
+    await tester.tap(find.textContaining('অর্ডার করুন').last);
+    await settle(tester);
+    expect(find.text('অন্য জেলা, তাই কুরিয়ারে যাবে'), findsOneWidget);
+    expect(find.textContaining('পথে নষ্ট হতে পারে'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).first, 'রংপুর সদর');
+    await tester.tap(find.text('অর্ডার নিশ্চিত করুন'));
+    await settle(tester);
+    final order = c.read(purchasesProvider).requireValue.first;
+    expect((order.byCourier, order.homeDelivery), (true, true));
+    final copy = Order.fromJson(order.toJson());
+    expect(copy.byCourier, isTrue);
+
+    // No rider is looked for, and the slip number reaches the buyer.
+    final orders = c.read(ordersControllerProvider.notifier);
+    unawaited(orders.updateStatus(order.id, OrderStatus.readyForPickup));
+    await settle(tester);
+    expect(c.read(orderJobProvider(order.id)), isNull);
+    unawaited(orders.updateStatus(order.id, OrderStatus.shipped,
+        courierSlip: 'সুন্দরবন, রসিদ নম্বর ১২৩'));
+    await settle(tester);
+    expect(c.read(orderByIdProvider(order.id))!.courierSlip, contains('১২৩'));
+    await tester.tap(find.text('অর্ডার দেখুন'));
+    await settle(tester);
+    expect(find.textContaining('সুন্দরবন'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('with bargaining off the fare is final', (tester) async {
+    final c = await open(tester, '/book-trip?vehicle=ridecng', more: [
+      appConfigProvider.overrideWithValue(const AppConfig(
+          environment: AppEnvironment.demo,
+          apiBaseUrl: '',
+          useMockData: true,
+          bargaining: false)),
+    ]);
+    await chooseStation(tester);
+    expect(find.byTooltip('দাম কমান'), findsNothing);
+    await tester.tap(find.text('চালক খুঁজুন • ৳৩৭০'));
+    await settle(tester);
+    final trip = c.read(myTripsProvider).single;
+    expect((trip.price, trip.suggested, trip.offers.length), (370, null, 0));
+    expect(find.text('ডেমো: পরের ধাপ দেখুন'), findsOneWidget);
     await tester.pump(const Duration(seconds: 10));
   });
 }

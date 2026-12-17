@@ -10,11 +10,18 @@ class AppConfig {
     required this.environment,
     required this.apiBaseUrl,
     required this.useMockData,
+    this.bargaining = true,
   });
 
   final AppEnvironment environment;
   final String apiBaseUrl;
   final bool useMockData;
+
+  /// Passenger and driver may agree on a fare near the suggested one. Off, the
+  /// suggested fare is final. BRTA decided in May 2026 to stop bidding in
+  /// ride-sharing apps, so settle this with them before real trips:
+  /// `--dart-define=FARE_BARGAINING=false`.
+  final bool bargaining;
 
   bool get isDemo => environment == AppEnvironment.demo;
 
@@ -35,6 +42,8 @@ class AppConfig {
       environment: environment,
       apiBaseUrl: baseUrl,
       useMockData: environment == AppEnvironment.demo,
+      bargaining: const bool.fromEnvironment('FARE_BARGAINING',
+          defaultValue: true),
     );
   }
 }

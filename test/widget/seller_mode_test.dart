@@ -100,19 +100,22 @@ void main() {
 
   testWidgets('one spoken sentence becomes a published product',
       (tester) async {
-    final c = await open(tester, '/quick-sell?voice=1');
+    final c = await open(tester, '/add-product?voice=1');
     await settle(tester);
     expect(find.widgetWithText(TextField, 'ডিম'), findsOneWidget);
     expect(find.widgetWithText(TextField, '২০'), findsOneWidget);
     expect(find.widgetWithText(TextField, '১২'), findsOneWidget);
     expect(voice.said.last, contains('১২ টাকা'));
 
-    await tester.ensureVisible(find.text('বিক্রির জন্য দিন'));
-    await tester.tap(find.text('বিক্রির জন্য দিন'));
+    await tester.ensureVisible(find.text('প্রকাশ করুন'));
+    await tester.tap(find.text('প্রকাশ করুন'));
     await settle(tester);
     final p = c.read(myProductsProvider).firstWhere((p) => p.name == 'ডিম');
     expect((p.quantity, p.price, p.unit), (20, 12, 'পিস'));
-    expect(p.categoryId, isNotEmpty);
+    expect(p.categoryId, 'poultry');
+    expect(p.description, contains('ডিম বিক্রি করছি'));
+    expect(p.description, contains('মিরপুর'));
+    expect(c.read(localStorageProvider).has(LocalStorage.kSellDraft), isFalse);
     await tester.pump(const Duration(seconds: 10));
   });
 

@@ -15,8 +15,8 @@ class TransportScreen extends ConsumerWidget {
   const TransportScreen({super.key});
 
   static const _ids = [
-    'ride', 'ridecng', 'rentcar', 'van', 'truck', 'tractor', 'ambulance',
-    'shifting',
+    'ride', 'easybike', 'ridecng', 'van', 'nosimon', 'truck', 'rentcar',
+    'tractor', 'ambulance', 'shifting',
   ];
 
   @override

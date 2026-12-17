@@ -209,6 +209,35 @@ const _categoryWords = <String, List<String>>{
   'electronics': ['মোবাইল', 'ফোন', 'ফ্যান', 'টিভি'],
 };
 
+/// The words of a product name, spelled one way, without filler words.
+Set<String> productWords(String name) => {
+      for (final w in _compose(name).split(RegExp(r'[\s(),\-–/]+')))
+        if (w.isNotEmpty && !_fillerN.contains(w)) w,
+    };
+
+/// Words that name a whole group, not one product.
+final _groupWords = {'মাছ', 'শাক', 'সবজি', 'মিষ্টি', 'বীজ', 'চারা', 'সার'}
+    .map(_compose)
+    .toSet();
+
+/// The word that says what is sold: "দেশি টমেটো" → "টমেটো".
+String? productKeyword(String name) {
+  final words = productWords(name);
+  for (final list in _categoryWords.values) {
+    for (final w in list.map(_compose)) {
+      if (words.contains(w) && !_groupWords.contains(w)) return w;
+    }
+  }
+  return null;
+}
+
+/// [price] per [from] as a price per [to], or null when they do not compare.
+double? convertUnitPrice(double price, String from, String to) {
+  if (from == to) return price;
+  final a = _size[from], b = _size[to];
+  return a != null && b != null && a.$1 == b.$1 ? price * b.$2 / a.$2 : null;
+}
+
 /// Category for a product name, or null when unsure.
 String? guessCategory(String name) {
   final words = _compose(name).split(RegExp(r'\s+')).toSet();

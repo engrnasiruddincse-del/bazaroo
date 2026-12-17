@@ -37,6 +37,40 @@ typedef JobWorker = ({
   double? rating,
 });
 
+/// A driver's answer to a trip request: the passenger's price or their own.
+class FareOffer {
+  const FareOffer({required this.worker, required this.price, this.minutes});
+  final JobWorker worker;
+  final double price;
+
+  /// Until the driver can be there, when known.
+  final int? minutes;
+
+  Map<String, dynamic> toJson() => {
+        'id': worker.id,
+        'name': worker.name,
+        'phone': worker.phone,
+        'plate': worker.plate,
+        'photo': worker.photo,
+        'rating': worker.rating,
+        'price': price,
+        'minutes': minutes,
+      };
+
+  factory FareOffer.fromJson(Map<String, dynamic> j) => FareOffer(
+        worker: (
+          id: j['id'] as String,
+          name: j['name'] as String,
+          phone: j['phone'] as String? ?? '',
+          plate: j['plate'] as String? ?? '',
+          photo: j['photo'] as String? ?? '',
+          rating: (j['rating'] as num?)?.toDouble(),
+        ),
+        price: (j['price'] as num).toDouble(),
+        minutes: j['minutes'] as int?,
+      );
+}
+
 /// Work a rider or driver can take: carrying an order, or a trip.
 class Job {
   const Job({
@@ -73,6 +107,8 @@ class Job {
     this.rating,
     this.review = '',
     this.cancelReason = '',
+    this.suggested,
+    this.offers = const [],
   });
 
   final String id;
@@ -83,7 +119,8 @@ class Job {
   final String pickup;
   final String dropoff;
 
-  /// Delivery charge or fare.
+  /// Delivery charge or fare. While a trip is open for offers, what the
+  /// passenger is willing to pay.
   final double price;
   final String customerId;
   final String customerName;
@@ -100,7 +137,7 @@ class Job {
   /// Cash collected for the seller, on top of [price].
   final double goodsPrice;
 
-  /// Trip only.
+  /// The vehicle of a trip, or of goods too heavy for a rider.
   final String? vehicleId;
   final double? km;
 
@@ -132,8 +169,18 @@ class Job {
   final String review;
   final String cancelReason;
 
+  /// The app's fare for this trip. Null when the price is fixed.
+  final double? suggested;
+
+  /// Drivers' prices while the trip is open.
+  final List<FareOffer> offers;
+
+  /// Waiting for passenger and driver to agree on a fare.
+  bool get openForOffers => status == JobStatus.open && suggested != null;
+
   bool get isDelivery => kind == JobKind.delivery;
-  PaidWork get work => isDelivery ? PaidWork.delivery : PaidWork.trip;
+  PaidWork get work =>
+      isDelivery && vehicleId == null ? PaidWork.delivery : PaidWork.trip;
   double get commission => work.commissionOn(price);
   double get earnings => work.earningsOn(price);
 
@@ -143,6 +190,8 @@ class Job {
     int? rating,
     String? review,
     String? cancelReason,
+    double? price,
+    List<FareOffer>? offers,
   }) =>
       _with(
         status: status ?? this.status,
@@ -151,6 +200,8 @@ class Job {
         review: review ?? this.review,
         cancelReason: cancelReason ?? this.cancelReason,
         worker: worker,
+        price: price,
+        offers: offers ?? this.offers,
       );
 
   JobWorker? get worker => workerId == null
@@ -164,8 +215,9 @@ class Job {
           rating: workerRating,
         );
 
-  Job takenBy(JobWorker worker) =>
-      _with(status: JobStatus.accepted, worker: worker);
+  /// [price] is the fare agreed on; left out, the price stays as it is.
+  Job takenBy(JobWorker worker, {double? price}) =>
+      _with(status: JobStatus.accepted, worker: worker, price: price);
 
   /// Back on the list for someone else.
   Job released() => _with(status: JobStatus.open);
@@ -177,6 +229,8 @@ class Job {
     int? rating,
     String review = '',
     String cancelReason = '',
+    double? price,
+    List<FareOffer> offers = const [],
   }) =>
       Job(
         id: id,
@@ -184,7 +238,9 @@ class Job {
         title: title,
         pickup: pickup,
         dropoff: dropoff,
-        price: price,
+        price: price ?? this.price,
+        suggested: suggested,
+        offers: offers,
         customerId: customerId,
         customerName: customerName,
         customerPhone: customerPhone,
@@ -248,6 +304,8 @@ class Job {
         'rating': rating,
         'review': review,
         'cancelReason': cancelReason,
+        'suggested': suggested,
+        'offers': [for (final o in offers) o.toJson()],
       };
 
   factory Job.fromJson(Map<String, dynamic> j) {
@@ -287,6 +345,11 @@ class Job {
       rating: j['rating'] as int?,
       review: j['review'] as String? ?? '',
       cancelReason: j['cancelReason'] as String? ?? '',
+      suggested: (j['suggested'] as num?)?.toDouble(),
+      offers: [
+        for (final o in j['offers'] as List? ?? const [])
+          FareOffer.fromJson(Map<String, dynamic>.from(o as Map)),
+      ],
     );
   }
 }

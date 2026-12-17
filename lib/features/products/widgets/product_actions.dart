@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/constants/app_constants.dart';
-import '../../../core/constants/commission.dart';
 import '../../../core/errors/app_failure.dart';
 import '../../../core/services/map_service.dart';
 import '../../../core/theme/app_colors.dart';
@@ -25,7 +24,9 @@ import '../../authentication/require_login.dart';
 import '../../cart/cart_controller.dart';
 import '../../location/location_controller.dart';
 import '../../maps/place_picker.dart';
+import '../../orders/delivery_quote.dart';
 import '../../orders/orders_controller.dart';
+import '../../services/services_controller.dart';
 
 /// Opens the phone dialer with the number filled in; the user places the call.
 Future<void> openDialer(BuildContext context, String name, String phone) async {
@@ -201,14 +202,31 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
         : MapService.roadGuessKm(LatLng(p.latitude!, p.longitude!), to);
   }
 
-  double get _fee {
-    if (_pickup) return 0;
+  /// Like [_km], but also between district centres; only for heavy goods.
+  double? get _roughKm {
+    final p = _first;
+    final area = _area;
+    return !p.hasCoordinates || area == null || !area.hasCoordinates
+        ? null
+        : MapService.roadGuessKm(LatLng(p.latitude!, p.longitude!),
+            LatLng(area.latitude!, area.longitude!));
+  }
+
+  DeliveryQuote get _quote {
     final district = _area?.district ??
         ref.read(locationControllerProvider).location?.district;
-    return Pricing.deliveryFee(
-        km: _km,
-        sameDistrict: district != null && district == _first.district);
+    return deliveryQuote(
+      kg: [
+        for (final (i, l) in widget.lines.indexed)
+          goodsKg(l.product, _quantities[i]),
+      ].fold(0.0, (a, b) => a + b),
+      km: _km,
+      roughKm: _roughKm,
+      sameDistrict: district != null && district == _first.district,
+    );
   }
+
+  double get _fee => _pickup ? 0 : _quote.fee;
 
   Future<void> _showOnMap() async {
     final area = _area;
@@ -226,6 +244,12 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
 
   Future<void> _place() async {
     if (!_form.currentState!.validate()) return;
+    final quote = _quote;
+    if (!_pickup && !quote.possible) {
+      showAppSnack(context, 'এত ভারী পণ্য দূরে পাঠানোর খরচ হিসাব করা যায়নি। ম্যাপে জায়গাটি দেখান বা নিজে নিয়ে আসুন।',
+          kind: SnackKind.error);
+      return;
+    }
     setState(() => _placing = true);
     try {
       final order = await ref.read(ordersControllerProvider.notifier).placeOrder(
@@ -237,6 +261,8 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
             note: _note.text.trim(),
             deliveryFee: _fee,
             deliveryAt: _pickup ? null : _spot?.at,
+            byCourier: !_pickup && quote.mode == DeliveryMode.courier,
+            vehicleId: _pickup ? null : quote.vehicleId,
           );
       ref
           .read(cartControllerProvider.notifier)
@@ -344,6 +370,13 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
                 ),
               ),
               ],
+              if (!_pickup) ...[
+                const SizedBox(height: 6),
+                _DeliveryInfo(
+                  quote: _quote,
+                  mayKeep: !widget.lines.any((l) => spoilsOnTheWay(l.product)),
+                ),
+              ],
               const SizedBox(height: 12),
               TextField(
                 controller: _note,
@@ -367,16 +400,20 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
                           _km == null
                               ? 'ডেলিভারি চার্জ'
                               : 'ডেলিভারি চার্জ (প্রায় ${Bn.number(_km!)} কিমি)',
-                          Bn.currency(_fee)),
+                          _quote.possible ? Bn.currency(_fee) : '—'),
                     const Divider(height: 18),
                     _SumRow('মোট', Bn.currency(subtotal + _fee), bold: true),
                     const SizedBox(height: 6),
-                    const Row(
+                    Row(
                       children: [
-                        Icon(Icons.payments_outlined,
+                        const Icon(Icons.payments_outlined,
                             size: 18, color: AppColors.success),
-                        SizedBox(width: 6),
-                        Expanded(child: Text('পণ্য হাতে পেয়ে নগদ টাকা দেবেন')),
+                        const SizedBox(width: 6),
+                        Expanded(
+                            child: Text(!_pickup &&
+                                    _quote.mode == DeliveryMode.courier
+                                ? 'কুরিয়ার অফিসে পণ্য নেওয়ার সময় টাকা দেবেন'
+                                : 'পণ্য হাতে পেয়ে নগদ টাকা দেবেন')),
                       ],
                     ),
                   ],
@@ -392,6 +429,75 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Who brings the goods, with a warning when they may spoil on the way.
+class _DeliveryInfo extends ConsumerWidget {
+  const _DeliveryInfo({required this.quote, required this.mayKeep});
+  final DeliveryQuote quote;
+  final bool mayKeep;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).textTheme;
+    final vehicle = quote.vehicleId == null
+        ? null
+        : ref.watch(serviceCategoryByIdProvider(quote.vehicleId!))?.name ??
+            'গাড়ি';
+    final weight = 'ওজন প্রায় ${Bn.number(quote.kg < 1 ? 1 : quote.kg.ceil())} কেজি';
+    final (icon, title, note) = switch (quote.mode) {
+      DeliveryMode.rider => (
+          Icons.two_wheeler_rounded,
+          'রাইডার বাসায় পৌঁছে দেবেন',
+          weight,
+        ),
+      DeliveryMode.vehicle => (
+          Icons.local_shipping_rounded,
+          '$vehicle দিয়ে পৌঁছে দেওয়া হবে',
+          '$weight, রাইডার একা নিতে পারবেন না',
+        ),
+      DeliveryMode.courier => (
+          Icons.markunread_mailbox_rounded,
+          'অন্য জেলা, তাই কুরিয়ারে যাবে',
+          '$weight। ২-৩ দিন লাগতে পারে। কাছের কুরিয়ার অফিস থেকে নেবেন।',
+        ),
+      DeliveryMode.none => (
+          Icons.info_outline_rounded,
+          'ভারী পণ্য, দূরের জেলা',
+          '$weight। খরচ জানতে ম্যাপে জায়গাটি দেখান।',
+        ),
+    };
+    final warn = quote.mode == DeliveryMode.courier && !mayKeep;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: warn ? AppColors.secondaryLight : AppColors.primaryLight,
+        borderRadius: BorderRadius.circular(Radii.md),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: AppColors.primaryDark),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: t.titleSmall),
+                Text(note, style: t.bodySmall),
+                if (warn) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                      'এই পণ্য পথে নষ্ট হতে পারে। অর্ডারের আগে বিক্রেতার সঙ্গে কথা বলুন।',
+                      style: t.titleSmall),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

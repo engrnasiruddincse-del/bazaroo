@@ -1,26 +1,68 @@
+import 'dart:math' as math;
+
 import 'package:latlong2/latlong.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/constants/commission.dart';
+import '../../core/utils/bn_format.dart';
 import '../models/job.dart';
 
 DateTime _ago(int minutes) =>
     DateTime.now().subtract(Duration(minutes: minutes));
 
+String _plate(String? vehicleId, int driver) {
+  if (Pricing.noPlate.contains(vehicleId)) return '';
+  final (letter, series) = switch (vehicleId) {
+    'ridecng' => ('থ', 11),
+    'rentcar' => ('গ', 21),
+    'truck' => ('ট', 16),
+    _ => ('হ', 35),
+  };
+  return 'ঢাকা মেট্রো-$letter ${Bn.digits(series + driver)}-${Bn.digits(const [1234, 5678, 9012][driver])}';
+}
+
+JobWorker _driver(String? vehicleId, int i) {
+  final (id, name, rating) = const [
+    ('demo_rider', 'সাকিব হাসান', 4.8),
+    ('demo_driver2', 'আব্দুল করিম', 4.5),
+    ('demo_driver3', 'রফিক মিয়া', 4.9),
+  ][i];
+  return (
+    id: id,
+    name: name,
+    phone: '01700000000',
+    plate: _plate(vehicleId, i),
+    photo: '',
+    rating: rating,
+  );
+}
+
 /// The made-up worker who takes the demo user's own requests.
-JobWorker demoWorkerFor(Job job) => (
-      id: 'demo_rider',
-      name: 'সাকিব হাসান',
-      phone: '01700000000',
-      plate: switch (job.vehicleId) {
-        'van' => '',
-        'ridecng' => 'ঢাকা মেট্রো-থ ১১-২৩৪৫',
-        'rentcar' => 'ঢাকা মেট্রো-গ ২১-৩৪৫৬',
-        'truck' => 'ঢাকা মেট্রো-ট ১৬-৪৫৬৭',
-        _ => 'ঢাকা মেট্রো-হ ৩৫-১২৩৪',
-      },
-      photo: '',
-      rating: 4.8,
-    );
+JobWorker demoWorkerFor(Job job) => _driver(job.vehicleId, 0);
+
+/// Made-up drivers answering the demo user's trip. A fair price is accepted by
+/// one of them; a low one only brings higher prices.
+List<FareOffer> demoOffersFor(Job job) {
+  final suggested = job.suggested!;
+  final range = Pricing.fareRange(suggested);
+  double price(double v) =>
+      ((v / range.step).round() * range.step).clamp(range.low, range.high);
+  final fair = job.price >= suggested * Pricing.lowOffer;
+  return [
+    FareOffer(
+        worker: _driver(job.vehicleId, 0),
+        price: fair ? job.price : price(suggested),
+        minutes: 7),
+    FareOffer(
+        worker: _driver(job.vehicleId, 1),
+        price: math.max(job.price, price(suggested * 1.05)),
+        minutes: 4),
+    FareOffer(
+        worker: _driver(job.vehicleId, 2),
+        price: math.max(job.price, price(suggested * 1.15)),
+        minutes: 2),
+  ];
+}
 
 Job _delivery(String id, String title, double goods, String from, String seller,
         String to, String customer, int minutes, LatLng at, LatLng toAt) =>
@@ -44,7 +86,8 @@ Job _delivery(String id, String title, double goods, String from, String seller,
       dropoffAt: toAt,
     );
 
-Job _trip(String id, String vehicle, String title, double price, double km,
+Job _trip(String id, String vehicle, String title, double price,
+        double suggested, double km,
         String from, String to, String customer, int minutes, LatLng at, LatLng toAt) =>
     Job(
       id: id,
@@ -54,6 +97,7 @@ Job _trip(String id, String vehicle, String title, double price, double km,
       pickup: from,
       dropoff: to,
       price: price,
+      suggested: suggested,
       km: km,
       customerId: 'demo_$id',
       customerName: customer,
@@ -75,19 +119,25 @@ List<Job> seedJobs() => [
       _delivery('j3', 'টমেটো × ৫ কেজি', 250, 'কারওয়ান বাজার', 'সবুজ আড়ত',
           'ফার্মগেট, ঢাকা', 'তানিয়া রহমান', 25,
           const LatLng(23.751, 90.393), const LatLng(23.7575, 90.39)),
-      _trip('j4', 'ride', 'বাইক রাইড', 110, 5, 'মিরপুর-১০', 'ধানমন্ডি ২৭',
+      _trip('j4', 'ride', 'বাইক রাইড', 100, 110, 5, 'মিরপুর-১০', 'ধানমন্ডি ২৭',
           'ইমরান খান', 4,
           const LatLng(23.8069, 90.3687), const LatLng(23.7561, 90.3747)),
-      _trip('j5', 'ridecng', 'সিএনজি ও অটো', 200, 7.5, 'মোহাম্মদপুর',
+      _trip('j5', 'ridecng', 'সিএনজি', 220, 220, 7.5, 'মোহাম্মদপুর',
           'কমলাপুর স্টেশন', 'সালমা খাতুন', 9,
           const LatLng(23.7658, 90.3584), const LatLng(23.7319, 90.4262)),
-      _trip('j6', 'van', 'ভ্যান', 180, 5, 'আমিনবাজার', 'মিরপুর-১',
+      _trip('j6', 'van', 'ভ্যান', 180, 180, 5, 'আমিনবাজার', 'মিরপুর-১',
           'জামাল উদ্দিন', 18,
           const LatLng(23.783, 90.329), const LatLng(23.7956, 90.3537)),
-      _trip('j7', 'truck', 'ট্রাক ও পিকআপ', 2300, 30, 'সাভার', 'গাবতলী',
+      _trip('j10', 'easybike', 'অটো (ইজিবাইক)', 60, 70, 4, 'শেরপুর বাজার',
+          'গাড়ীদহ', 'রহিমা বেগম', 12,
+          const LatLng(24.6667, 89.4167), const LatLng(24.699, 89.405)),
+      _trip('j11', 'nosimon', 'নসিমন ও করিমন', 450, 500, 10, 'মহাস্থান হাট',
+          'বগুড়া সদর', 'কৃষক আলী হোসেন', 30,
+          const LatLng(24.957, 89.343), const LatLng(24.8481, 89.373)),
+      _trip('j7', 'truck', 'ট্রাক ও পিকআপ', 2200, 2300, 30, 'সাভার', 'গাবতলী',
           'বগুড়া সবজি ঘর', 40,
           const LatLng(23.848, 90.2577), const LatLng(23.7837, 90.3443)),
-      _trip('j8', 'rentcar', 'গাড়ি ভাড়া', 1550, 30, 'উত্তরা', 'নারায়ণগঞ্জ',
+      _trip('j8', 'rentcar', 'গাড়ি ভাড়া', 1550, 1550, 30, 'উত্তরা', 'নারায়ণগঞ্জ',
           'শফিকুল ইসলাম', 55,
           const LatLng(23.8759, 90.3795), const LatLng(23.6238, 90.5)),
       Job(

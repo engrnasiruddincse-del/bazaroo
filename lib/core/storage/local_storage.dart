@@ -11,15 +11,18 @@ class LocalStorage {
 
   static const kOnboardingDone = 'onboarding_done';
   static const kLocationPromptSeen = 'location_prompt_seen';
-  static const kLanguage = 'language';
   static const kSelectedLocation = 'selected_location';
   static const kDistanceFilter = 'distance_filter_km';
   static const kFavorites = 'favorites';
+  static const kDemoAccounts = 'demo_accounts';
   static const kUserProfile = 'user_profile';
   static const kMyProducts = 'my_products';
   static const kOrders = 'orders';
   static const kRecentSearches = 'recent_searches';
   static const kSellDraft = 'sell_draft';
+
+  /// True while the camera or gallery is open for a product photo.
+  static const kSellPhotoPending = 'sell_photo_pending';
   static const kNotifications = 'notifications';
   static const kChats = 'chats';
   static const kNotificationsEnabled = 'notifications_enabled';
@@ -74,4 +77,11 @@ class LocalStorage {
       _prefs.setString(key, jsonEncode(value));
 
   Future<void> remove(String key) => _prefs.remove(key);
+
+  /// Removes everything saved except [keep].
+  Future<void> wipe({required Set<String> keep}) async {
+    for (final k in _prefs.getKeys().difference(keep)) {
+      await _prefs.remove(k);
+    }
+  }
 }

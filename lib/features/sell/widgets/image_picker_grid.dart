@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/bn_format.dart';
 import '../../../core/widgets/app_image.dart';
@@ -12,7 +13,7 @@ class ImagePickerGrid extends StatelessWidget {
     required this.onAddGallery,
     required this.onAddCamera,
     required this.onRemove,
-    this.max = 6,
+    this.max = AppConstants.maxPhotos,
   });
 
   final List<String> images;
@@ -34,14 +35,14 @@ class ImagePickerGrid extends StatelessWidget {
             children: [
               if (canAdd) ...[
                 _AddTile(
-                    icon: Icons.photo_library_outlined,
-                    label: 'গ্যালারি',
-                    onTap: onAddGallery),
-                const SizedBox(width: 10),
-                _AddTile(
                     icon: Icons.photo_camera_outlined,
                     label: 'ক্যামেরা',
                     onTap: onAddCamera),
+                const SizedBox(width: 10),
+                _AddTile(
+                    icon: Icons.photo_library_outlined,
+                    label: 'গ্যালারি',
+                    onTap: onAddGallery),
                 const SizedBox(width: 10),
               ],
               for (var i = 0; i < images.length; i++) ...[

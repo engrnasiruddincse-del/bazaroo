@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../data/models/post.dart';
 import '../../data/repositories/interfaces/auth_repository.dart';
 import '../../features/authentication/auth_controller.dart';
+import '../../features/authentication/screens/change_password_screen.dart';
+import '../../features/authentication/screens/delete_account_screen.dart';
+import '../../features/legal/legal_screen.dart';
 import '../../features/authentication/screens/login_screen.dart';
 import '../../features/authentication/screens/otp_screen.dart';
 import '../../features/authentication/screens/phone_entry_screen.dart';
@@ -34,8 +37,8 @@ import '../../features/profile/screens/my_products_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/profile/screens/settings_screen.dart';
 import '../../features/search/search_screen.dart';
-import '../../features/sell/quick_sell_screen.dart';
-import '../../features/sell/sell_screen.dart';
+import '../../features/sell/new_product_screen.dart';
+import '../../features/sell/edit_product_screen.dart';
 import '../../features/seller_dashboard/seller_dashboard_screen.dart';
 import '../../features/seller_mode/family_helpers.dart';
 import '../../features/seller_mode/nearby_buyers_screen.dart';
@@ -70,7 +73,7 @@ const _guestRoutes = {
   '/home', '/community', '/services', '/profile', '/categories', '/advice',
   '/transport', '/weather', '/prices', '/post', '/business', '/products',
   '/product', '/seller', '/sellers', '/search', '/favorites', '/cart',
-  '/settings', '/help', '/location-permission', //
+  '/settings', '/help', '/location-permission', '/terms', '/privacy', //
 };
 
 OtpPurpose _purpose(GoRouterState s) =>
@@ -171,8 +174,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/transport', builder: (_, _) => const TransportScreen()),
       GoRoute(
-        path: '/quick-sell',
-        builder: (_, s) => QuickSellScreen(
+        path: '/add-product',
+        builder: (_, s) => NewProductScreen(
           startVoice: s.uri.queryParameters['voice'] == '1',
           startPhoto: s.uri.queryParameters['photo'] == '1',
         ),
@@ -254,11 +257,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/edit-product/:id',
         builder: (_, s) =>
-            SellScreen(editProductId: s.pathParameters['id']),
-      ),
-      GoRoute(
-        path: '/add-product',
-        builder: (_, _) => const SellScreen(standalone: true),
+            EditProductScreen(productId: s.pathParameters['id']!),
       ),
       GoRoute(
         path: '/order/:id',
@@ -275,6 +274,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           builder: (_, _) => const NotificationsScreen()),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
       GoRoute(path: '/help', builder: (_, _) => const HelpScreen()),
+      GoRoute(
+          path: '/terms', builder: (_, _) => const LegalScreen.terms()),
+      GoRoute(
+          path: '/privacy', builder: (_, _) => const LegalScreen.privacy()),
+      GoRoute(
+          path: '/change-password',
+          builder: (_, _) => const ChangePasswordScreen()),
+      GoRoute(
+          path: '/delete-account',
+          builder: (_, _) => const DeleteAccountScreen()),
       GoRoute(
           path: '/edit-profile',
           builder: (_, _) => const EditProfileScreen()),

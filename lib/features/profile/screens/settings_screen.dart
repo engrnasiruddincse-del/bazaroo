@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app_root.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/storage/local_storage.dart';
 import '../../../core/theme/app_colors.dart';
@@ -10,6 +11,7 @@ import '../../../core/widgets/bazaroo_logo.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../../data/repositories/repository_providers.dart';
+import '../../authentication/auth_controller.dart';
 import '../../location/location_controller.dart';
 import '../../location/widgets/location_picker_sheet.dart';
 import '../../notifications/notifications_controller.dart';
@@ -82,7 +84,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   leading: const Icon(Icons.restart_alt_rounded,
                       color: AppColors.warning),
                   title: const Text('ডেমো ডেটা রিসেট করুন'),
-                  subtitle: const Text('অর্ডার, মেসেজ ও আপনার পণ্য শুরুর অবস্থায় ফিরবে'),
+                  subtitle: const Text('অর্ডার, মেসেজ, পোস্ট ও আপনার পণ্য শুরুর অবস্থায় ফিরবে'),
                   onTap: () async {
                     final ok = await showConfirmDialog(
                       context,
@@ -93,24 +95,50 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       icon: Icons.restart_alt_rounded,
                     );
                     if (!ok) return;
-                    final s = ref.read(localStorageProvider);
-                    for (final k in [
-                      LocalStorage.kMyProducts,
-                      LocalStorage.kOrders,
-                      LocalStorage.kChats,
-                      LocalStorage.kNotifications,
-                      LocalStorage.kSellDraft,
-                      LocalStorage.kFavorites,
-                      LocalStorage.kCart,
-                    ]) {
-                      await s.remove(k);
-                    }
-                    if (!context.mounted) return;
-                    showAppSnack(context, 'ডেমো ডেটা রিসেট হয়েছে',
-                        kind: SnackKind.success);
-                    context.go('/splash');
+                    await ref.read(localStorageProvider).wipe(keep: const {
+                      LocalStorage.kDemoAccounts,
+                      LocalStorage.kUserProfile,
+                      LocalStorage.kGuest,
+                      LocalStorage.kOnboardingDone,
+                      LocalStorage.kLocationPromptSeen,
+                      LocalStorage.kSelectedLocation,
+                      LocalStorage.kCoverPhoto,
+                      LocalStorage.kNotificationsEnabled,
+                    });
+                    if (context.mounted) AppRoot.restart(context);
                   },
                 ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          SurfaceCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (final (icon, title, route) in [
+                  if (ref.watch(signedInProvider))
+                    (Icons.lock_reset_rounded, 'পাসওয়ার্ড বদলান',
+                        '/change-password'),
+                  (Icons.description_outlined, 'ব্যবহারের শর্তাবলি', '/terms'),
+                  (Icons.privacy_tip_outlined, 'গোপনীয়তা নীতি', '/privacy'),
+                ]) ...[
+                  ListTile(
+                    leading: Icon(icon, color: AppColors.primary),
+                    title: Text(title),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(route),
+                  ),
+                  const Divider(indent: 56, height: 1),
+                ],
+                if (ref.watch(signedInProvider))
+                  ListTile(
+                    leading: const Icon(Icons.delete_forever_outlined,
+                        color: AppColors.error),
+                    title: const Text('অ্যাকাউন্ট মুছে ফেলুন',
+                        style: TextStyle(color: AppColors.error)),
+                    onTap: () => context.push('/delete-account'),
+                  ),
               ],
             ),
           ),

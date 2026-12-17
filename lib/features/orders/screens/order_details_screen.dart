@@ -258,6 +258,12 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen> {
                       ? order.deliveryAddress
                       : 'ক্রেতা নিজে নিয়ে যাবেন',
                 ),
+                if (order.byCourier)
+                  _Row(
+                      'কুরিয়ার',
+                      order.courierSlip.isEmpty
+                          ? 'এখনো কুরিয়ারে দেওয়া হয়নি'
+                          : order.courierSlip),
                 if (order.note.isNotEmpty) _Row('নোট', order.note),
                 const SizedBox(height: 10),
                 Row(

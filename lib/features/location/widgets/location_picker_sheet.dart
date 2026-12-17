@@ -220,7 +220,7 @@ class _LocationPickerSheetState extends ConsumerState<_LocationPickerSheet> {
             _Dropdown(
               key: ValueKey('union-$_district-$_upazila'),
               label: unions.isEmpty && _upazila != null
-                  ? 'ইউনিয়ন (তথ্য শীঘ্রই আসছে)'
+                  ? 'ইউনিয়ন (নিচে এলাকায় লিখুন)'
                   : 'ইউনিয়ন নির্বাচন করুন',
               icon: Icons.cottage_outlined,
               value: _union,

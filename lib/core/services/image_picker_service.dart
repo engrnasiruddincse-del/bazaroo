@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -23,6 +25,11 @@ class ImagePickerService {
   }
 
   Future<List<String>> pickFromGallery({int limit = 6}) async {
+    // The plugin refuses a limit below two.
+    if (limit < 2) {
+      final one = await pickOne();
+      return [?one];
+    }
     try {
       final files = await _picker.pickMultiImage(
           imageQuality: 75, maxWidth: 1600, limit: limit);
@@ -48,4 +55,26 @@ class ImagePickerService {
           cause: e);
     }
   }
+
+  /// Photos taken just before Android closed the app to free memory for the
+  /// camera. Empty when nothing was lost.
+  Future<List<String>> recoverLost() async {
+    if (kIsWeb || !Platform.isAndroid) return const [];
+    final lost = await _picker.retrieveLostData();
+    return [for (final f in lost.files ?? const <XFile>[]) await _keep(f.path)];
+  }
+
+  /// Removes every photo this app has saved.
+  static Future<void> deleteAll() async {
+    try {
+      final dir = Directory(
+          '${(await getApplicationDocumentsDirectory()).path}/photos');
+      if (await dir.exists()) await dir.delete(recursive: true);
+    } catch (_) {
+      // Nothing saved, or no storage on this platform.
+    }
+  }
 }
+
+final imagePickerServiceProvider =
+    Provider<ImagePickerService>((ref) => ImagePickerService());

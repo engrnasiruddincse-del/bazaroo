@@ -16,12 +16,14 @@ import '../../core/widgets/feedback.dart';
 import '../../core/widgets/states.dart';
 import '../../data/models/job.dart';
 import '../../data/models/spot.dart';
+import '../../data/repositories/repository_providers.dart';
 import '../authentication/auth_controller.dart';
 import '../maps/place_picker.dart';
 import '../maps/places.dart';
 import '../maps/route_map.dart';
 import '../products/widgets/product_actions.dart';
 import '../services/services_controller.dart';
+import 'fare_bargain.dart';
 import 'job_widgets.dart';
 import 'jobs_controller.dart';
 
@@ -43,9 +45,33 @@ class TripBookingScreen extends ConsumerStatefulWidget {
 }
 
 class _TripBookingScreenState extends ConsumerState<TripBookingScreen> {
-  late String _vehicle = Pricing.tripFares.containsKey(widget.vehicleId)
-      ? widget.vehicleId!
-      : Pricing.tripFares.keys.first;
+  /// Null until chosen: then the usual vehicle of the area is used.
+  late String? _picked = Pricing.tripFares.containsKey(widget.vehicleId)
+      ? widget.vehicleId
+      : null;
+
+  bool get _city => _from != null && isCity(_from!.at);
+  List<String> get _vehicles {
+    final list = Pricing.vehiclesFor(city: _city);
+    final p = _picked;
+    return p == null || list.contains(p) ? list : [p, ...list];
+  }
+
+  String get _vehicle => _picked ?? _vehicles.first;
+
+  FareParts _fare(String vehicle, TripRoute route) =>
+      Pricing.fareParts(vehicle, route.km,
+          minutes: route.minutes, city: _city);
+
+  /// The passenger's own price; null means the suggested one.
+  double? _offer;
+
+  double _price(double suggested) {
+    if (!ref.read(appConfigProvider).bargaining) return suggested;
+    final r = Pricing.fareRange(suggested);
+    return (_offer ?? suggested).clamp(r.low, r.high);
+  }
+
   final _note = TextEditingController();
   Spot? _from;
   Spot? _to;
@@ -84,7 +110,10 @@ class _TripBookingScreenState extends ConsumerState<TripBookingScreen> {
         title: start ? 'কোথা থেকে উঠবেন?' : 'কোথায় যাবেন?',
         near: (start ? _from ?? _to : _from)?.at);
     if (spot == null || !mounted) return;
-    setState(() => start ? _from = spot : _to = spot);
+    setState(() {
+      start ? _from = spot : _to = spot;
+      _offer = null;
+    });
   }
 
   Future<void> _pickTime() async {
@@ -112,6 +141,7 @@ class _TripBookingScreenState extends ConsumerState<TripBookingScreen> {
     setState(() => _sending = true);
     final user = ref.read(authControllerProvider);
     final now = DateTime.now();
+    final suggested = _fare(_vehicle, route).total;
     await tryJob(context, () async {
       final job = await ref.read(jobsControllerProvider.notifier).create(Job(
             id: 'j${now.microsecondsSinceEpoch}',
@@ -123,7 +153,9 @@ class _TripBookingScreenState extends ConsumerState<TripBookingScreen> {
             dropoff: _to!.label,
             pickupAt: _from!.at,
             dropoffAt: _to!.at,
-            price: Pricing.tripFare(_vehicle, route.km),
+            price: _price(suggested),
+            suggested:
+                ref.read(appConfigProvider).bargaining ? suggested : null,
             km: route.km,
             startCode: '${1000 + Random.secure().nextInt(9000)}',
             customerId: AppConstants.currentUserId,
@@ -142,6 +174,7 @@ class _TripBookingScreenState extends ConsumerState<TripBookingScreen> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final cats = ref.watch(serviceCategoriesProvider).asData?.value ?? const [];
+    final bargaining = ref.watch(appConfigProvider).bargaining;
     final asked = _from != null && _to != null;
     final route =
         asked ? ref.watch(routeProvider((_from!.at, _to!.at))).asData?.value : null;
@@ -216,10 +249,22 @@ class _TripBookingScreenState extends ConsumerState<TripBookingScreen> {
           const SizedBox(height: 12),
           Text('কোন গাড়ি?', style: t.titleMedium),
           const SizedBox(height: 8),
-          for (final c in cats)
-            if (Pricing.tripFares.containsKey(c.id))
+          for (final id in _vehicles)
+            for (final c in cats.where((c) => c.id == id))
               _vehicleTile(c.id, c.emoji, c.name,
-                  ready ? Pricing.tripFare(c.id, route.km) : null),
+                  ready ? _fare(c.id, route).total : null),
+          if (ready) ...[
+            const SizedBox(height: 4),
+            _FareCard(
+              parts: _fare(_vehicle, route),
+              km: route.km,
+              minutes: route.minutes,
+              price: _price(_fare(_vehicle, route).total),
+              onChanged: bargaining
+                  ? (v) => setState(() => _offer = v)
+                  : null,
+            ),
+          ],
           const SizedBox(height: 8),
           Text('কখন?', style: t.titleMedium),
           const SizedBox(height: 8),
@@ -246,7 +291,10 @@ class _TripBookingScreenState extends ConsumerState<TripBookingScreen> {
                 const InputDecoration(labelText: 'চালকের জন্য নোট (ঐচ্ছিক)'),
           ),
           const SizedBox(height: 12),
-          Text('ভাড়া আনুমানিক। যাত্রা শেষে নগদ দেবেন।',
+          Text(
+              bargaining
+                  ? 'চালক বেছে নিলে ভাড়া আর বদলাবে না। যাত্রা শেষে নগদ দেবেন।'
+                  : 'ভাড়া আনুমানিক। যাত্রা শেষে নগদ দেবেন।',
               textAlign: TextAlign.center, style: t.bodySmall),
         ],
       ),
@@ -255,7 +303,7 @@ class _TripBookingScreenState extends ConsumerState<TripBookingScreen> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: AppButton(
             label: ready
-                ? 'চালক খুঁজুন • ${Bn.currency(Pricing.tripFare(_vehicle, route.km))}'
+                ? 'চালক খুঁজুন • ${Bn.currency(_price(_fare(_vehicle, route).total))}'
                 : 'চালক খুঁজুন',
             icon: Icons.search_rounded,
             loading: _sending,
@@ -303,13 +351,79 @@ class _TripBookingScreenState extends ConsumerState<TripBookingScreen> {
           selected: on,
           leading: Text(emoji, style: const TextStyle(fontSize: 26)),
           title: Text(name),
+          subtitle: Pricing.tripFares[id]!.hint.isEmpty
+              ? null
+              : Text(Pricing.tripFares[id]!.hint),
           trailing: Text(fare == null ? '৳ —' : Bn.currency(fare),
               style: Theme.of(context)
                   .textTheme
                   .titleMedium
                   ?.copyWith(color: AppColors.primaryDark)),
-          onTap: () => setState(() => _vehicle = id),
+          onTap: () => setState(() {
+            _picked = id;
+            _offer = null;
+          }),
         ),
+      ),
+    );
+  }
+}
+
+/// The suggested fare, what it is made of, and the passenger's own price.
+class _FareCard extends StatelessWidget {
+  const _FareCard({
+    required this.parts,
+    required this.km,
+    required this.minutes,
+    required this.price,
+    required this.onChanged,
+  });
+  final FareParts parts;
+  final double km;
+  final int minutes;
+  final double price;
+
+  /// Null when the fare is fixed.
+  final ValueChanged<double>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final sum = parts.start + parts.distance + parts.time;
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('অ্যাপের হিসাবে ভাড়া ${Bn.currency(parts.total)}',
+              textAlign: TextAlign.center, style: t.titleMedium),
+          const SizedBox(height: 2),
+          Text(
+              sum < parts.total - 5
+                  ? 'এই গাড়ির সর্বনিম্ন ভাড়া'
+                  : [
+                      'শুরু ${Bn.currency(parts.start)}',
+                      '${Bn.number(km)} কিমি ${Bn.currency(parts.distance.round())}',
+                      if (parts.time > 0)
+                        '${Bn.digits(minutes)} মিনিট ${Bn.currency(parts.time.round())}',
+                    ].join(' + '),
+              textAlign: TextAlign.center,
+              style: t.bodySmall),
+          if (onChanged case final change?) ...[
+            const Divider(height: 24),
+            Text('আপনি কত দেবেন?',
+                textAlign: TextAlign.center, style: t.titleSmall),
+            const SizedBox(height: 6),
+            FareStepper(
+                value: price, suggested: parts.total, onChanged: change),
+            const SizedBox(height: 6),
+            Text(offerAdvice(price, parts.total),
+                textAlign: TextAlign.center,
+                style: t.titleSmall?.copyWith(
+                    color: price < parts.total * Pricing.lowOffer
+                        ? AppColors.secondaryDark
+                        : AppColors.primaryDark)),
+          ],
+        ],
       ),
     );
   }
@@ -377,7 +491,10 @@ class TripScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
           ],
-          JobTracker(job: job),
+          if (job.openForOffers)
+            PassengerOffers(key: ValueKey(job.id), job: job)
+          else
+            JobTracker(job: job),
           const SizedBox(height: 12),
           if (job.status.isActive) ...[
             AppButton(
@@ -407,7 +524,8 @@ class TripScreen extends ConsumerWidget {
                 if (job.cancelReason.isNotEmpty)
                   Text('বাতিলের কারণ: ${job.cancelReason}'),
                 const SizedBox(height: 6),
-                Text('আনুমানিক ভাড়া ${Bn.currency(job.price)} • নগদ',
+                Text(
+                    '${job.suggested == null ? 'আনুমানিক ভাড়া' : job.openForOffers ? 'আপনার বলা ভাড়া' : 'ঠিক হওয়া ভাড়া'} ${Bn.currency(job.price)} • নগদ',
                     style:
                         t.titleMedium?.copyWith(color: AppColors.primaryDark)),
               ],

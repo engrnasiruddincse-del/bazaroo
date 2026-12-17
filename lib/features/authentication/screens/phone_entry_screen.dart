@@ -6,6 +6,7 @@ import '../../../core/errors/app_failure.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../../data/repositories/interfaces/auth_repository.dart';
+import '../../legal/legal_screen.dart';
 import '../auth_controller.dart';
 import '../widgets.dart';
 
@@ -76,7 +77,8 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen> {
           ),
         ),
         if (_isRegister) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
+          const Center(child: LegalConsent()),
           Center(
             child: TextButton(
               onPressed: () => context.go('/login'),

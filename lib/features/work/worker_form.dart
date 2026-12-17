@@ -29,8 +29,9 @@ class _WorkerFormState extends ConsumerState<WorkerForm> {
 
   late String _photo = widget.old?.photo ?? '';
 
-  /// A van has no registration number.
-  bool get _needsPlate => _vehicle != null && _vehicle != 'van';
+  /// Vans and easy bikes have no registration number.
+  bool get _needsPlate =>
+      _vehicle != null && !Pricing.noPlate.contains(_vehicle);
 
   @override
   void dispose() {
@@ -84,7 +85,7 @@ class _WorkerFormState extends ConsumerState<WorkerForm> {
             _choice(
                 c.emoji,
                 c.name,
-                '',
+                Pricing.tripFares[c.id]!.hint,
                 _vehicle == c.id,
                 () => setState(
                     () => _vehicle = _vehicle == c.id ? null : c.id)),

@@ -116,8 +116,7 @@ void main() {
     await tester.tap(find.text('পণ্য বিক্রি করুন').last);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('পণ্য প্রকাশ করুন'), findsOneWidget);
-    expect(find.text('খসড়া সংরক্ষণ'), findsOneWidget);
+    expect(find.text('চাপ দিয়ে বলুন'), findsOneWidget);
     await tester.tap(find.byType(BackButton));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));

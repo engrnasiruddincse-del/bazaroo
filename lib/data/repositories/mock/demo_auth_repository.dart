@@ -25,7 +25,7 @@ class DemoAuthRepository implements AuthRepository {
   final SessionStore _session;
   final FlutterSecureStorage _secure;
 
-  static const _kAccounts = 'demo_accounts';
+  static const _kAccounts = LocalStorage.kDemoAccounts;
   static const demoPhone = '01700000000';
   static const demoPassword = '123456';
 
@@ -144,6 +144,25 @@ class DemoAuthRepository implements AuthRepository {
     await _writePassword(phone, newPassword);
   }
 
+  /// The signed-in user, once [password] proves it is them.
+  Future<AppUser> _confirm(String password) async {
+    final user = currentUser;
+    if (user == null) throw const AppFailure('আগে প্রবেশ করুন।');
+    final stored = await _readPassword(user.phone) ??
+        (user.phone == demoPhone ? demoPassword : null);
+    if (stored == null || stored != password) {
+      throw const AppFailure('পাসওয়ার্ড সঠিক নয়।');
+    }
+    return user;
+  }
+
+  @override
+  Future<void> changePassword(String current, String newPassword) async {
+    await _delay();
+    final user = await _confirm(current);
+    await _writePassword(user.phone, newPassword);
+  }
+
   @override
   Future<AppUser> updateProfile(AppUser user) async {
     await Future.delayed(const Duration(milliseconds: 400));
@@ -156,6 +175,21 @@ class DemoAuthRepository implements AuthRepository {
   @override
   Future<void> logout() async {
     await _storage.remove(LocalStorage.kUserProfile);
+    await _session.clear();
+    _verifiedPhones.clear();
+  }
+
+  @override
+  Future<void> deleteAccount(String password) async {
+    await _delay();
+    final user = await _confirm(password);
+    try {
+      await _secure.delete(key: 'pwd_${user.phone}');
+    } catch (_) {
+      throw const AppFailure('অ্যাকাউন্ট মুছে ফেলা যায়নি। আবার চেষ্টা করুন।');
+    }
+    await _storage.setJson(_kAccounts, _accounts..remove(user.phone));
+    await _storage.wipe(keep: {_kAccounts, LocalStorage.kOnboardingDone});
     await _session.clear();
     _verifiedPhones.clear();
   }

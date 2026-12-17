@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/constants/commission.dart';
 import '../../core/errors/app_failure.dart';
 import '../../core/utils/bn_format.dart';
 import '../../data/mock_data/mock_jobs.dart';
@@ -25,25 +28,84 @@ class JobsController extends AsyncNotifier<List<Job>> {
     await future;
     final saved = await ref.read(jobRepositoryProvider).createJob(job);
     state = AsyncData([saved, ...?state.asData?.value]);
+    if (saved.openForOffers && ref.read(appConfigProvider).isDemo) {
+      Timer(const Duration(seconds: 2), () {
+        if (ref.mounted) demoOffers(saved.id);
+      });
+    }
     return saved;
   }
 
-  /// The current user takes an open job.
-  Future<void> accept(Job job) async {
-    checkCanWork(earningsFrom(
-        await future,
-        await ref.read(bookingsControllerProvider.future),
-        ref.read(paidCommissionProvider)));
+  Future<void> _checkCanWork() async => checkCanWork(earningsFrom(
+      await future,
+      await ref.read(bookingsControllerProvider.future),
+      ref.read(paidCommissionProvider)));
+
+  JobWorker _me(Job job) {
     final user = ref.read(authControllerProvider);
     final me = ref.read(workerProfileProvider);
-    await _update(job.takenBy((
+    return (
       id: AppConstants.currentUserId,
       name: user?.name ?? '',
       phone: user?.phone ?? '',
-      plate: job.isDelivery ? '' : me?.plate ?? '',
+      plate: job.vehicleId == null ? '' : me?.plate ?? '',
       photo: me?.photo ?? '',
       rating: null,
-    )));
+    );
+  }
+
+  /// The current user takes an open job with a fixed price.
+  Future<void> accept(Job job) async {
+    await _checkCanWork();
+    await _update(job.takenBy(_me(job)));
+  }
+
+  /// The current user, as a driver, names a price for someone's trip.
+  Future<void> offer(Job job, double price, {int? minutes}) async {
+    await _checkCanWork();
+    final now = _open(job.id);
+    final range = Pricing.fareRange(now.suggested!);
+    if (price < range.low || price > range.high) {
+      throw const AppFailure('এই দাম সীমার বাইরে। আবার ঠিক করুন।');
+    }
+    await _update(now.copyWith(offers: [
+      ...now.offers.where((o) => o.worker.id != AppConstants.currentUserId),
+      FareOffer(worker: _me(job), price: price, minutes: minutes),
+    ]));
+  }
+
+  Future<void> withdrawOffer(Job job) async {
+    final now = _open(job.id);
+    await _update(now.copyWith(offers: [
+      ...now.offers.where((o) => o.worker.id != AppConstants.currentUserId),
+    ]));
+  }
+
+  /// The passenger picks a driver; that price is final.
+  Future<void> choose(Job job, FareOffer offer) async =>
+      _update(_open(job.id).takenBy(offer.worker, price: offer.price));
+
+  /// The passenger offers more or less while still looking.
+  Future<void> changePrice(Job job, double price) async =>
+      _update(_open(job.id).copyWith(price: price), notify: false);
+
+  /// Demo only: made-up drivers answer the passenger.
+  Future<void> demoOffers(String id) async {
+    final job = _byId(id);
+    if (job == null || !job.openForOffers) return;
+    await _update(job.copyWith(offers: demoOffersFor(job)));
+  }
+
+  Job? _byId(String id) =>
+      state.asData?.value.where((j) => j.id == id).firstOrNull;
+
+  /// The newest state of a trip that must still be open for offers.
+  Job _open(String id) {
+    final job = _byId(id);
+    if (job == null || !job.openForOffers) {
+      throw const AppFailure('এই যাত্রা আর খোলা নেই।');
+    }
+    return job;
   }
 
   Future<void> release(Job job) => _update(job.released());
@@ -85,7 +147,7 @@ class JobsController extends AsyncNotifier<List<Job>> {
 
   /// Keeps the delivery in step with its order.
   Future<void> orderChanged(Order order) async {
-    if (!order.homeDelivery) return;
+    if (!order.homeDelivery || order.byCourier) return;
     final job = (await future).where((j) => j.orderId == order.id).firstOrNull;
     if (order.status == OrderStatus.readyForPickup && job == null) {
       final user = ref.read(authControllerProvider);
@@ -108,6 +170,7 @@ class JobsController extends AsyncNotifier<List<Job>> {
             : null,
         dropoffAt: order.deliveryAt,
         price: order.deliveryFee,
+        vehicleId: order.vehicleId,
         goodsPrice: order.subtotal,
         orderId: order.id,
         customerId: order.buyerId,
@@ -151,7 +214,9 @@ class JobsController extends AsyncNotifier<List<Job>> {
 String jobHeadline(Job j) {
   final who = j.isDelivery ? 'রাইডার' : 'চালক';
   return switch (j.status) {
-    JobStatus.open => '$who খোঁজা হচ্ছে',
+    JobStatus.open => j.offers.isEmpty
+        ? '$who খোঁজা হচ্ছে'
+        : '${Bn.digits(j.offers.length)} জন চালক দাম দিয়েছেন',
     JobStatus.accepted => '$who ${j.workerName} আসছেন',
     JobStatus.started =>
       j.isDelivery ? 'রাইডার পণ্য নিয়ে রওনা দিয়েছেন' : 'যাত্রা চলছে',
@@ -195,7 +260,7 @@ final availableJobsProvider = Provider<List<Job>>((ref) {
       if (j.status == JobStatus.open &&
           j.customerId != AppConstants.currentUserId &&
           j.sellerId != AppConstants.currentUserId &&
-          (j.isDelivery ? me.delivers : me.vehicleId == j.vehicleId))
+          (j.vehicleId == null ? me.delivers : me.vehicleId == j.vehicleId))
         j,
   ];
 });

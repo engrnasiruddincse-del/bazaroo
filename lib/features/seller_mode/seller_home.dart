@@ -77,7 +77,7 @@ class SellerHome extends ConsumerWidget {
                     icon: Icons.mic_rounded,
                     label: 'কথা বলে\nবিক্রি',
                     color: AppColors.primary,
-                    onTap: () => context.push('/quick-sell?voice=1')),
+                    onTap: () => context.push('/add-product?voice=1')),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -85,7 +85,7 @@ class SellerHome extends ConsumerWidget {
                     icon: Icons.photo_camera_rounded,
                     label: 'ছবি তুলে\nবিক্রি',
                     color: AppColors.secondaryDark,
-                    onTap: () => context.push('/quick-sell?photo=1')),
+                    onTap: () => context.push('/add-product?photo=1')),
               ),
             ],
           ),

@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/services/image_picker_service.dart';
 import '../../core/storage/local_storage.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/bazaroo_logo.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../authentication/auth_controller.dart';
+import '../sell/sell_draft.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -41,7 +43,37 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       context.go('/location-permission');
     } else {
       context.go('/home');
+      if (loggedIn && storage.getBool(LocalStorage.kSellPhotoPending)) {
+        _continueSelling(GoRouter.of(context), storage);
+      }
     }
+  }
+
+  /// Android closed the app while the camera was open for a product photo:
+  /// puts the photo back into the draft and reopens the selling page.
+  Future<void> _continueSelling(GoRouter router, LocalStorage storage) async {
+    final picker = ref.read(imagePickerServiceProvider);
+    await storage.setBool(LocalStorage.kSellPhotoPending, false);
+    var photos = const <String>[];
+    try {
+      photos = await picker.recoverLost();
+    } catch (_) {
+      // The photo is gone; the typed text is still in the draft.
+    }
+    final raw = storage.getJson(LocalStorage.kSellDraft);
+    if (photos.isNotEmpty) {
+      final draft = raw is Map
+          ? SellDraft.fromJson(Map<String, dynamic>.from(raw))
+          : const SellDraft();
+      await storage.setJson(
+          LocalStorage.kSellDraft,
+          draft.withImages([...draft.images, ...photos]
+              .take(AppConstants.maxPhotos)
+              .toList()).toJson());
+    } else if (raw is! Map) {
+      return;
+    }
+    router.push('/add-product');
   }
 
   @override

@@ -7,39 +7,31 @@ import '../../core/constants/app_constants.dart';
 import '../../core/errors/app_failure.dart';
 import '../../core/services/image_picker_service.dart';
 import '../../core/services/location_service.dart';
-import '../../core/storage/local_storage.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/bn_format.dart';
 import '../../core/utils/validators.dart';
 import '../../core/widgets/category_visuals.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/feedback.dart';
-import '../../data/models/app_notification.dart';
 import '../../data/models/product.dart';
 import '../../data/repositories/repository_providers.dart';
-import '../authentication/auth_controller.dart';
 import '../location/location_controller.dart';
 import '../location/widgets/location_picker_sheet.dart';
-import '../notifications/notifications_controller.dart';
 import '../products/products_controller.dart';
-import 'sell_draft.dart';
 import 'widgets/image_picker_grid.dart';
 
-/// Simple product publishing form. Modes:
-/// * bottom-nav tab (default) – new product, supports drafts;
-/// * [standalone] – same, opened from the dashboard with a back button;
-/// * [editProductId] – edit an existing product of the current user.
-class SellScreen extends ConsumerStatefulWidget {
-  const SellScreen({super.key, this.editProductId, this.standalone = false});
+/// Every detail of one of the user's own products, for changing it.
+/// New products are made on NewProductScreen.
+class EditProductScreen extends ConsumerStatefulWidget {
+  const EditProductScreen({super.key, required this.productId});
 
-  final String? editProductId;
-  final bool standalone;
+  final String productId;
 
   @override
-  ConsumerState<SellScreen> createState() => _SellScreenState();
+  ConsumerState<EditProductScreen> createState() => _EditProductScreenState();
 }
 
-class _SellScreenState extends ConsumerState<SellScreen> {
+class _EditProductScreenState extends ConsumerState<EditProductScreen> {
   final _form = GlobalKey<FormState>();
   final _scroll = ScrollController();
   final _name = TextEditingController();
@@ -63,12 +55,10 @@ class _SellScreenState extends ConsumerState<SellScreen> {
   bool _gps = false;
 
   bool _gpsLoading = false;
-  bool _publishing = false;
-  bool _hasDraft = false;
+  bool _saving = false;
   int _formVersion = 0; // forces dropdown rebuilds after reset/restore
 
   Product? _editing;
-  bool get _isEdit => widget.editProductId != null;
 
   @override
   void initState() {
@@ -83,22 +73,8 @@ class _SellScreenState extends ConsumerState<SellScreen> {
   }
 
   void _init() {
-    if (_isEdit) {
-      final p = ref.read(productByIdProvider(widget.editProductId!));
-      if (p != null) _fillFromProduct(p);
-      return;
-    }
-    _phone.text = Bn.digits(ref.read(authControllerProvider)?.phone ?? '');
-    final raw = ref.read(localStorageProvider).getJson(LocalStorage.kSellDraft);
-    if (raw is Map) {
-      final draft = SellDraft.fromJson(Map<String, dynamic>.from(raw));
-      if (!draft.isEmpty) {
-        _fillFromDraft(draft);
-        _hasDraft = true;
-        showAppSnack(context, 'আগের খসড়াটি ফিরিয়ে আনা হয়েছে');
-      }
-    }
-    setState(() {});
+    final p = ref.read(productByIdProvider(widget.productId));
+    if (p != null && _editing == null) _fillFromProduct(p);
   }
 
   void _fillFromProduct(Product p) {
@@ -113,7 +89,7 @@ class _SellScreenState extends ConsumerState<SellScreen> {
     if (AppConstants.units.contains(p.unit)) {
       _unit = p.unit;
     } else {
-      _unit = 'অন্যান্য';
+      _unit = AppConstants.otherUnit;
       _customUnit.text = p.unit;
     }
     _images = [...p.images];
@@ -127,68 +103,6 @@ class _SellScreenState extends ConsumerState<SellScreen> {
     _lng = p.longitude;
     _gps = !p.isApproximateLocation;
     setState(() => _formVersion++);
-  }
-
-  void _fillFromDraft(SellDraft d) {
-    _name.text = d.name;
-    _description.text = d.description;
-    _price.text = d.price;
-    _quantity.text = d.quantity;
-    _customUnit.text = d.customUnit;
-    _categoryId = d.categoryId;
-    _subcategory = d.subcategory;
-    _unit = d.unit;
-    _images = [...d.images];
-    _division = d.division;
-    _district = d.district;
-    _upazila = d.upazila;
-    _union = d.union;
-    _area.text = d.area;
-    if (d.phone.isNotEmpty) _phone.text = d.phone;
-    _lat = d.latitude;
-    _lng = d.longitude;
-    _gps = d.gpsLocation;
-    _formVersion++;
-  }
-
-  SellDraft _toDraft() => SellDraft(
-        name: _name.text,
-        categoryId: _categoryId,
-        subcategory: _subcategory,
-        description: _description.text,
-        price: _price.text,
-        quantity: _quantity.text,
-        unit: _unit,
-        customUnit: _customUnit.text,
-        images: _images,
-        division: _division,
-        district: _district,
-        upazila: _upazila,
-        union: _union,
-        area: _area.text,
-        phone: _phone.text,
-        latitude: _lat,
-        longitude: _lng,
-        gpsLocation: _gps,
-      );
-
-  void _reset() {
-    _form.currentState?.reset();
-    for (final c in [_name, _description, _price, _quantity, _customUnit, _area]) {
-      c.clear();
-    }
-    _phone.text = Bn.digits(ref.read(authControllerProvider)?.phone ?? '');
-    setState(() {
-      _categoryId = null;
-      _subcategory = null;
-      _unit = AppConstants.units.first;
-      _images = [];
-      _division = _district = _upazila = _union = null;
-      _lat = _lng = null;
-      _gps = false;
-      _hasDraft = false;
-      _formVersion++;
-    });
   }
 
   @override
@@ -206,9 +120,9 @@ class _SellScreenState extends ConsumerState<SellScreen> {
   Future<void> _addFromGallery() async {
     try {
       final picked = await ImagePickerService()
-          .pickFromGallery(limit: 6 - _images.length);
+          .pickFromGallery(limit: AppConstants.maxPhotos - _images.length);
       if (picked.isNotEmpty) {
-        setState(() => _images = [..._images, ...picked].take(6).toList());
+        setState(() => _images = [..._images, ...picked].take(AppConstants.maxPhotos).toList());
       }
     } catch (e) {
       if (mounted) showAppSnack(context, ErrorMapper.toBangla(e), kind: SnackKind.error);
@@ -279,17 +193,9 @@ class _SellScreenState extends ConsumerState<SellScreen> {
   }
 
   // ---- actions -------------------------------------------------------------
-  Future<void> _saveDraft() async {
-    await ref
-        .read(localStorageProvider)
-        .setJson(LocalStorage.kSellDraft, _toDraft().toJson());
-    if (!mounted) return;
-    setState(() => _hasDraft = true);
-    showAppSnack(context, 'খসড়া সংরক্ষণ হয়েছে। পরে এসে শেষ করতে পারবেন।',
-        kind: SnackKind.success);
-  }
-
-  Future<void> _publish() async {
+  Future<void> _save() async {
+    final editing = _editing;
+    if (editing == null) return;
     final valid = _form.currentState!.validate();
     String? extra;
     if (_categoryId == null) extra = 'ক্যাটাগরি নির্বাচন করুন';
@@ -314,18 +220,16 @@ class _SellScreenState extends ConsumerState<SellScreen> {
     }
     if (!mounted) return;
     FocusScope.of(context).unfocus();
-    setState(() => _publishing = true);
+    setState(() => _saving = true);
 
-    final user = ref.read(authControllerProvider);
-    final unit = _unit == 'অন্যান্য' && _customUnit.text.trim().isNotEmpty
+    final unit = _unit == AppConstants.otherUnit && _customUnit.text.trim().isNotEmpty
         ? _customUnit.text.trim()
         : _unit;
     if (_lat == null) _onManualLocationChanged();
 
     try {
       final controller = ref.read(productsControllerProvider.notifier);
-      if (_isEdit && _editing != null) {
-        final updated = _editing!.copyWith(
+        final updated = editing.copyWith(
           name: _name.text.trim(),
           description: _description.text.trim(),
           price: Bn.parseNumber(_price.text),
@@ -348,86 +252,11 @@ class _SellScreenState extends ConsumerState<SellScreen> {
         if (!mounted) return;
         showAppSnack(context, 'পণ্যের তথ্য হালনাগাদ হয়েছে', kind: SnackKind.success);
         context.pop();
-        return;
-      }
-
-      final product = Product(
-        id: 'p${DateTime.now().millisecondsSinceEpoch}',
-        name: _name.text.trim(),
-        description: _description.text.trim(),
-        price: Bn.parseNumber(_price.text)!,
-        unit: unit,
-        categoryId: _categoryId!,
-        subcategory: _subcategory,
-        images: _images,
-        sellerId: AppConstants.currentUserId,
-        sellerName: user?.name ?? 'বিক্রেতা',
-        sellerPhone: Validators.normalizePhone(_phone.text),
-        quantity: Bn.parseNumber(_quantity.text)!,
-        latitude: _lat,
-        longitude: _lng,
-        isApproximateLocation: !_gps,
-        division: _division!,
-        district: _district!,
-        upazila: _upazila ?? '',
-        union: _union,
-        area: _area.text.trim(),
-        createdAt: DateTime.now(),
-      );
-      final saved = await controller.publish(product);
-      await ref.read(localStorageProvider).remove(LocalStorage.kSellDraft);
-      await ref.read(notificationsControllerProvider.notifier).push(
-            title: 'পণ্য প্রকাশিত',
-            body: 'আপনার পণ্য প্রকাশ করা হয়েছে। "${saved.name}" এখন সবাই দেখতে পাচ্ছে।',
-            type: NotificationType.product,
-            route: '/product/${saved.id}',
-          );
-      if (!mounted) return;
-      _reset();
-      showAppSnack(context, 'অভিনন্দন! আপনার পণ্য প্রকাশ করা হয়েছে।',
-          kind: SnackKind.success);
-      await _showSuccess(saved);
     } catch (e) {
       if (mounted) showAppSnack(context, ErrorMapper.toBangla(e), kind: SnackKind.error);
     } finally {
-      if (mounted) setState(() => _publishing = false);
+      if (mounted) setState(() => _saving = false);
     }
-  }
-
-  Future<void> _showSuccess(Product p) async {
-    final router = GoRouter.of(context);
-    await showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        icon: const Text('🎉', style: TextStyle(fontSize: 52)),
-        title: const Text('পণ্য প্রকাশ হয়েছে!'),
-        content: Text(
-          '"${p.name}" এখন হোম পেজে, আপনার পণ্যের তালিকায় এবং কাছের ক্রেতাদের কাছে দেখাচ্ছে।',
-          textAlign: TextAlign.center,
-        ),
-        actionsAlignment: MainAxisAlignment.center,
-        actionsOverflowAlignment: OverflowBarAlignment.center,
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              if (widget.standalone) {
-                router.pop();
-              }
-            },
-            child: const Text('আরেকটি পণ্য যোগ করুন'),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              if (widget.standalone) router.pop();
-              router.push('/product/${p.id}');
-            },
-            child: const Text('পণ্যটি দেখুন'),
-          ),
-        ],
-      ),
-    );
   }
 
   // ---- UI ------------------------------------------------------------------
@@ -436,11 +265,10 @@ class _SellScreenState extends ConsumerState<SellScreen> {
     final cats = ref.watch(categoriesProvider).asData?.value ?? const [];
     final repo = ref.watch(locationRepositoryProvider);
     final selectedCat = cats.where((c) => c.id == _categoryId).firstOrNull;
-    final showBack = widget.standalone || _isEdit;
 
-    if (_isEdit && _editing == null) {
-      final p = ref.watch(productByIdProvider(widget.editProductId!));
-      if (p != null && _editing == null) {
+    if (_editing == null) {
+      // Opened before the products finished loading.
+      if (ref.watch(productByIdProvider(widget.productId)) case final p?) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && _editing == null) _fillFromProduct(p);
         });
@@ -449,28 +277,7 @@ class _SellScreenState extends ConsumerState<SellScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        automaticallyImplyLeading: showBack,
-        title: Text(_isEdit ? 'পণ্য সম্পাদনা করুন' : 'পণ্য বিক্রি করুন'),
-        actions: [
-          if (!_isEdit && (_hasDraft || !_toDraft().isEmpty))
-            TextButton(
-              onPressed: () async {
-                final ok = await showConfirmDialog(
-                  context,
-                  title: 'ফর্ম খালি করবেন?',
-                  message: 'লেখা সব তথ্য ও খসড়া মুছে যাবে।',
-                  confirmLabel: 'খালি করুন',
-                  destructive: true,
-                  icon: Icons.delete_sweep_outlined,
-                );
-                if (ok) {
-                  await ref.read(localStorageProvider).remove(LocalStorage.kSellDraft);
-                  _reset();
-                }
-              },
-              child: const Text('নতুন করে শুরু'),
-            ),
-        ],
+        title: const Text('পণ্য সম্পাদনা করুন'),
       ),
       body: Form(
         key: _form,
@@ -481,11 +288,6 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                 controller: _scroll,
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                 children: [
-                  if (!_isEdit)
-                    const _Hint(
-                      text: 'মাত্র কয়েকটি ধাপে আপনার পণ্য সারা দেশের ক্রেতাদের কাছে পৌঁছে দিন। '
-                          '* চিহ্নিত ঘরগুলো অবশ্যই পূরণ করুন।',
-                    ),
                   _Step(
                     number: 1,
                     title: 'পণ্যের ছবি',
@@ -626,7 +428,7 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                               ),
                           ],
                         ),
-                        if (_unit == 'অন্যান্য') ...[
+                        if (_unit == AppConstants.otherUnit) ...[
                           const SizedBox(height: 12),
                           TextFormField(
                             controller: _customUnit,
@@ -641,7 +443,7 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                           const SizedBox(height: 10),
                           Text(
                             'ক্রেতারা দেখবেন: ${Bn.currency(Bn.parseNumber(_price.text)!)} / '
-                            '${_unit == 'অন্যান্য' && _customUnit.text.isNotEmpty ? _customUnit.text : _unit}',
+                            '${_unit == AppConstants.otherUnit && _customUnit.text.isNotEmpty ? _customUnit.text : _unit}',
                             style: const TextStyle(
                                 color: AppColors.primaryDark,
                                 fontWeight: FontWeight.w600),
@@ -792,10 +594,8 @@ class _SellScreenState extends ConsumerState<SellScreen> {
               ),
             ),
             _ActionBar(
-              isEdit: _isEdit,
-              publishing: _publishing,
-              onDraft: _saveDraft,
-              onPublish: _publish,
+              saving: _saving,
+              onSave: _save,
             ),
           ],
         ),
@@ -805,17 +605,10 @@ class _SellScreenState extends ConsumerState<SellScreen> {
 }
 
 class _ActionBar extends StatelessWidget {
-  const _ActionBar({
-    required this.isEdit,
-    required this.publishing,
-    required this.onDraft,
-    required this.onPublish,
-  });
+  const _ActionBar({required this.saving, required this.onSave});
 
-  final bool isEdit;
-  final bool publishing;
-  final VoidCallback onDraft;
-  final VoidCallback onPublish;
+  final bool saving;
+  final VoidCallback onSave;
 
   @override
   Widget build(BuildContext context) {
@@ -832,29 +625,14 @@ class _ActionBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
       child: SafeArea(
         top: false,
-        child: Row(
-          children: [
-            if (!isEdit) ...[
-              Expanded(
-                flex: 4,
-                child: AppButton(
-                  label: 'খসড়া সংরক্ষণ',
-                  outlined: true,
-                  onPressed: publishing ? null : onDraft,
-                ),
-              ),
-              const SizedBox(width: 10),
-            ],
-            Expanded(
-              flex: 5,
-              child: AppButton(
-                label: isEdit ? 'পরিবর্তন সংরক্ষণ' : 'পণ্য প্রকাশ করুন',
-                icon: isEdit ? Icons.check_rounded : Icons.rocket_launch_rounded,
-                loading: publishing,
-                onPressed: onPublish,
-              ),
-            ),
-          ],
+        child: SizedBox(
+          width: double.infinity,
+          child: AppButton(
+            label: 'পরিবর্তন সংরক্ষণ',
+            icon: Icons.check_rounded,
+            loading: saving,
+            onPressed: onSave,
+          ),
         ),
       ),
     );
@@ -895,30 +673,6 @@ class _Step extends StatelessWidget {
             child,
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Hint extends StatelessWidget {
-  const _Hint({required this.text});
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.primaryLight,
-        borderRadius: BorderRadius.circular(Radii.md),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('💡', style: TextStyle(fontSize: 18)),
-          const SizedBox(width: 8),
-          Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyMedium)),
-        ],
       ),
     );
   }

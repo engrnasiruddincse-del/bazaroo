@@ -146,6 +146,9 @@ class Order {
     this.moreItems = const [],
     this.rating,
     this.review = '',
+    this.byCourier = false,
+    this.vehicleId,
+    this.courierSlip = '',
   });
 
   final String id;
@@ -178,6 +181,15 @@ class Order {
   final int? rating;
   final String review;
 
+  /// Sent to another district; the buyer collects it at the courier's office.
+  final bool byCourier;
+
+  /// Vehicle for goods too heavy for a rider.
+  final String? vehicleId;
+
+  /// Courier company and slip number, once handed over.
+  final String courierSlip;
+
   List<OrderItem> get items => [
         OrderItem(
           productId: productId,
@@ -204,6 +216,7 @@ class Order {
     List<OrderEvent>? history,
     int? rating,
     String? review,
+    String? courierSlip,
   }) =>
       Order(
         id: id,
@@ -229,6 +242,9 @@ class Order {
         moreItems: moreItems,
         rating: rating ?? this.rating,
         review: review ?? this.review,
+        byCourier: byCourier,
+        vehicleId: vehicleId,
+        courierSlip: courierSlip ?? this.courierSlip,
       );
 
   Map<String, dynamic> toJson() => {
@@ -255,6 +271,9 @@ class Order {
         'moreItems': moreItems.map((i) => i.toJson()).toList(),
         'rating': rating,
         'review': review,
+        'byCourier': byCourier,
+        'vehicleId': vehicleId,
+        'courierSlip': courierSlip,
       };
 
   factory Order.fromJson(Map<String, dynamic> j) => Order(
@@ -285,5 +304,8 @@ class Order {
             .toList(),
         rating: j['rating'] as int?,
         review: j['review'] as String? ?? '',
+        byCourier: j['byCourier'] as bool? ?? false,
+        vehicleId: j['vehicleId'] as String?,
+        courierSlip: j['courierSlip'] as String? ?? '',
       );
 }

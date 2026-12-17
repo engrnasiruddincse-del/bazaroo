@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/services/image_picker_service.dart';
 import '../../core/utils/bn_format.dart';
 import '../../data/models/app_user.dart';
 import '../../data/repositories/interfaces/auth_repository.dart';
@@ -30,8 +31,18 @@ class AuthController extends Notifier<AppUser?> {
   Future<void> resetPassword(String phone, String password) =>
       _repo.resetPassword(phone, Bn.toLatinDigits(password));
 
+  Future<void> changePassword(String current, String password) =>
+      _repo.changePassword(
+          Bn.toLatinDigits(current), Bn.toLatinDigits(password));
+
   Future<void> updateProfile(AppUser user) async {
     state = await _repo.updateProfile(user);
+  }
+
+  /// The caller restarts the app afterwards (AppRoot.restart).
+  Future<void> deleteAccount(String password) async {
+    await _repo.deleteAccount(Bn.toLatinDigits(password));
+    await ImagePickerService.deleteAll();
   }
 
   Future<void> logout() async {

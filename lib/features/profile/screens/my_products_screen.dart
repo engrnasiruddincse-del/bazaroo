@@ -28,7 +28,7 @@ class _MyProductsScreenState extends ConsumerState<MyProductsScreen> {
       appBar: AppBar(title: const Text('আমার পণ্য')),
       floatingActionButton: FloatingActionButton(
         tooltip: 'পণ্য যোগ করুন',
-        onPressed: () => context.push('/quick-sell'),
+        onPressed: () => context.push('/add-product'),
         child: const Icon(Icons.add_rounded),
       ),
       body: async.isLoading && !async.hasValue

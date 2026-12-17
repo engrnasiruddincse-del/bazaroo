@@ -20,6 +20,10 @@ abstract class AuthRepository {
   });
   Future<AppUser> login(String phone, String password);
   Future<void> resetPassword(String phone, String newPassword);
+  Future<void> changePassword(String current, String newPassword);
   Future<AppUser> updateProfile(AppUser user);
   Future<void> logout();
+
+  /// Removes the signed-in account and everything that belongs to it.
+  Future<void> deleteAccount(String password);
 }

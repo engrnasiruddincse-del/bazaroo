@@ -7,7 +7,7 @@ class AppConstants {
   static const taglineBn = 'আপনার পণ্য, সবার বাজার।';
   static const taglineEn = 'Buy Local. Sell Anywhere.';
   /// Same as `version` in pubspec.yaml; a test keeps the two equal.
-  static const appVersion = '1.7.0';
+  static const appVersion = '1.9.0';
 
   /// Where friends get the app.
   static const downloadLink =
@@ -17,8 +17,13 @@ class AppConstants {
   /// Current demo user id (buyer + seller).
   static const currentUserId = 'u_me';
 
+  /// The seller types a unit of their own.
+  static const otherUnit = 'অন্যান্য';
+  static const maxPhotos = 5;
+
   static const units = [
-    'কেজি', 'গ্রাম', 'পিস', 'ডজন', 'লিটার', 'বস্তা', 'মণ', 'অন্যান্য',
+    'কেজি', 'গ্রাম', 'পিস', 'হালি', 'ডজন', 'জোড়া', 'আঁটি', 'লিটার', 'মণ',
+    'বস্তা', otherUnit, //
   ];
 
   /// Distance filters in km; `null` = সারা বাংলাদেশ.

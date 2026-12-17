@@ -102,7 +102,8 @@ class JobTracker extends ConsumerWidget {
     final hasWorker = job.workerName.isNotEmpty;
     final demo = ref.watch(appConfigProvider).isDemo &&
         job.workerId != AppConstants.currentUserId &&
-        job.status.next != null;
+        job.status.next != null &&
+        !job.openForOffers;
     return SurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

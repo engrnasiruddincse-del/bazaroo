@@ -110,10 +110,8 @@ Future<void> _showAddSheet(BuildContext context) {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final (icon, title, subtitle, route) in const [
-              (Icons.mic_rounded, 'কথা বলে বা ছবি দিয়ে বিক্রি',
-                  'সবচেয়ে সহজ, লিখতে হবে না', '/quick-sell'),
               (Icons.sell_rounded, 'পণ্য বিক্রি করুন',
-                  'ছবি ও দাম দিয়ে পণ্য প্রকাশ করুন', '/add-product'),
+                  'ছবি তুলুন, মুখে বলুন বা লিখুন', '/add-product'),
               (Icons.storefront_rounded, 'সেবা বা দোকান যোগ করুন',
                   'পার্লার, মেকানিক, মুদি দোকান, যেকোনো ব্যবসা', '/add-business'),
               (Icons.two_wheeler_rounded, 'রাইডার বা চালক হোন',

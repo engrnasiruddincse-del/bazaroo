@@ -41,44 +41,6 @@ class ProfileScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _language(BuildContext context, WidgetRef ref) async {
-    final storage = ref.read(localStorageProvider);
-    final current = storage.getString(LocalStorage.kLanguage) ?? 'bn';
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: RadioGroup<String>(
-          groupValue: current,
-          onChanged: (v) => Navigator.pop(ctx, v),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Text('ভাষা নির্বাচন করুন',
-                    style: Theme.of(ctx).textTheme.titleLarge),
-              ),
-              const RadioListTile<String>(value: 'bn', title: Text('বাংলা')),
-              const RadioListTile<String>(
-                value: 'en',
-                enabled: false,
-                title: Text('English'),
-                subtitle: Text('শীঘ্রই আসছে'),
-              ),
-              const SizedBox(height: 8),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (choice != null) {
-      await storage.setString(LocalStorage.kLanguage, choice);
-      if (context.mounted) {
-        showAppSnack(context, 'ভাষা: বাংলা', kind: SnackKind.success);
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authControllerProvider);
@@ -214,8 +176,6 @@ class ProfileScreen extends ConsumerWidget {
               ]),
               const _GroupTitle('অন্যান্য'),
               _Group(children: [
-                _Item(Icons.translate_rounded, 'ভাষা',
-                    () => _language(context, ref), trailingText: 'বাংলা'),
                 _Item(Icons.settings_outlined, 'সেটিংস',
                     () => context.push('/settings')),
                 _Item(Icons.support_agent_rounded, 'সাহায্য ও যোগাযোগ',
@@ -358,13 +318,12 @@ class _Group extends StatelessWidget {
 
 class _Item extends StatelessWidget {
   const _Item(this.icon, this.label, this.onTap,
-      {this.color, this.badge = 0, this.trailingText});
+      {this.color, this.badge = 0});
   final IconData icon;
   final String label;
   final VoidCallback onTap;
   final Color? color;
   final int badge;
-  final String? trailingText;
 
   @override
   Widget build(BuildContext context) {
@@ -377,8 +336,6 @@ class _Item extends StatelessWidget {
         children: [
           if (badge > 0)
             Badge(label: Text(Bn.digits(badge)), backgroundColor: AppColors.secondary),
-          if (trailingText != null)
-            Text(trailingText!, style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(width: 4),
           Icon(Icons.chevron_right_rounded, color: color ?? AppColors.textSubtle),
         ],

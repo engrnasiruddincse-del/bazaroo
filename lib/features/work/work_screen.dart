@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
@@ -14,6 +16,7 @@ import '../../data/repositories/repository_providers.dart';
 import '../maps/places.dart';
 import '../products/widgets/product_actions.dart';
 import 'earnings.dart';
+import 'fare_bargain.dart';
 import 'job_widgets.dart';
 import 'jobs_controller.dart';
 import 'worker_form.dart';
@@ -279,7 +282,9 @@ class _WorkCardState extends ConsumerState<_WorkCard> {
                 j.isDelivery
                     ? 'ক্রেতার কাছ থেকে নেবেন ${Bn.currency(j.goodsPrice + j.price)}। '
                         'বিক্রেতাকে দেবেন ${Bn.currency(j.goodsPrice)}।'
-                    : 'যাত্রীর কাছ থেকে নেবেন ${Bn.currency(j.price)}।',
+                    : j.openForOffers
+                        ? 'যাত্রী বলেছেন ${Bn.currency(j.price)}, অ্যাপের হিসাব ${Bn.currency(j.suggested!)}।'
+                        : 'যাত্রীর কাছ থেকে নেবেন ${Bn.currency(j.price)}।',
                 style: t.bodyMedium),
           Text('এর মধ্যে বাজারু পাবে ${Bn.currency(j.commission)}',
               style: t.bodySmall),
@@ -290,7 +295,18 @@ class _WorkCardState extends ConsumerState<_WorkCard> {
             _call(j.isDelivery ? 'ক্রেতা' : 'যাত্রী', j.customerName,
                 j.customerPhone),
           ],
-          if (j.status.next != null) ...[
+          if (j.openForOffers) ...[
+            const SizedBox(height: 10),
+            DriverOfferButtons(
+              job: j,
+              busy: _busy,
+              run: _run,
+              onTaken: widget.onAccepted,
+              minutes: widget.kmAway == null
+                  ? null
+                  : math.max(1, (widget.kmAway! * 3).round()),
+            ),
+          ] else if (j.status.next != null) ...[
             const SizedBox(height: 10),
             AppButton(
               loading: _busy,

@@ -37,10 +37,13 @@ class MockOrderRepository implements OrderRepository {
   }
 
   @override
-  Future<Order> updateStatus(String orderId, OrderStatus status) => _change(
+  Future<Order> updateStatus(String orderId, OrderStatus status,
+          {String? courierSlip}) =>
+      _change(
       orderId,
       (o) => o.copyWith(
             status: status,
+            courierSlip: courierSlip,
             history: [...o.history, OrderEvent(status, DateTime.now())],
           ));
 

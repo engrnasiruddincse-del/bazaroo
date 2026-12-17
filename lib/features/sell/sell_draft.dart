@@ -1,91 +1,83 @@
-/// Serializable snapshot of the sell form (for "খসড়া সংরক্ষণ").
+import '../../data/models/location_info.dart';
+
+/// Unfinished product, saved by itself so nothing typed is lost.
 class SellDraft {
   const SellDraft({
     this.name = '',
     this.categoryId,
     this.subcategory,
-    this.description = '',
+    this.description,
+    this.traits = const [],
     this.price = '',
     this.quantity = '',
     this.unit = 'কেজি',
     this.customUnit = '',
     this.images = const [],
-    this.division,
-    this.district,
-    this.upazila,
-    this.union,
-    this.area = '',
     this.phone = '',
-    this.latitude,
-    this.longitude,
-    this.gpsLocation = false,
-    this.savedAt,
+    this.place,
   });
 
   final String name;
+
+  /// Only when the seller chose it; a guessed one is guessed again.
   final String? categoryId;
   final String? subcategory;
-  final String description;
+
+  /// Null while the app still writes it.
+  final String? description;
+  final List<String> traits;
   final String price;
   final String quantity;
   final String unit;
   final String customUnit;
   final List<String> images;
-  final String? division;
-  final String? district;
-  final String? upazila;
-  final String? union;
-  final String area;
   final String phone;
-  final double? latitude;
-  final double? longitude;
-  final bool gpsLocation;
-  final DateTime? savedAt;
+
+  /// Null means the seller's usual area.
+  final LocationInfo? place;
 
   bool get isEmpty =>
-      name.isEmpty && description.isEmpty && price.isEmpty && images.isEmpty;
+      name.trim().isEmpty &&
+      (description ?? '').trim().isEmpty &&
+      price.trim().isEmpty &&
+      quantity.trim().isEmpty &&
+      images.isEmpty;
+
+  SellDraft withImages(List<String> images) => SellDraft.fromJson(
+      {...toJson(), 'images': images});
 
   Map<String, dynamic> toJson() => {
         'name': name,
         'categoryId': categoryId,
         'subcategory': subcategory,
         'description': description,
+        'traits': traits,
         'price': price,
         'quantity': quantity,
         'unit': unit,
         'customUnit': customUnit,
         'images': images,
-        'division': division,
-        'district': district,
-        'upazila': upazila,
-        'union': union,
-        'area': area,
         'phone': phone,
-        'latitude': latitude,
-        'longitude': longitude,
-        'gpsLocation': gpsLocation,
-        'savedAt': DateTime.now().toIso8601String(),
+        'place': place?.toJson(),
       };
 
-  factory SellDraft.fromJson(Map<String, dynamic> j) => SellDraft(
-        name: j['name'] as String? ?? '',
-        categoryId: j['categoryId'] as String?,
-        subcategory: j['subcategory'] as String?,
-        description: j['description'] as String? ?? '',
-        price: j['price'] as String? ?? '',
-        quantity: j['quantity'] as String? ?? '',
-        unit: j['unit'] as String? ?? 'কেজি',
-        customUnit: j['customUnit'] as String? ?? '',
-        images: (j['images'] as List?)?.cast<String>() ?? const [],
-        division: j['division'] as String?,
-        district: j['district'] as String?,
-        upazila: j['upazila'] as String?,
-        union: j['union'] as String?,
-        area: j['area'] as String? ?? '',
-        phone: j['phone'] as String? ?? '',
-        latitude: (j['latitude'] as num?)?.toDouble(),
-        longitude: (j['longitude'] as num?)?.toDouble(),
-        gpsLocation: j['gpsLocation'] as bool? ?? false,
-        savedAt: DateTime.tryParse(j['savedAt'] as String? ?? ''),
-      );
+  factory SellDraft.fromJson(Map<String, dynamic> j) {
+    final description = (j['description'] as String? ?? '').trim();
+    return SellDraft(
+      name: j['name'] as String? ?? '',
+      categoryId: j['categoryId'] as String?,
+      subcategory: j['subcategory'] as String?,
+      description: description.isEmpty ? null : description,
+      traits: (j['traits'] as List?)?.cast<String>() ?? const [],
+      price: j['price'] as String? ?? '',
+      quantity: j['quantity'] as String? ?? '',
+      unit: j['unit'] as String? ?? 'কেজি',
+      customUnit: j['customUnit'] as String? ?? '',
+      images: (j['images'] as List?)?.cast<String>() ?? const [],
+      phone: j['phone'] as String? ?? '',
+      place: j['place'] is Map
+          ? LocationInfo.fromJson(Map<String, dynamic>.from(j['place'] as Map))
+          : null,
+    );
+  }
 }

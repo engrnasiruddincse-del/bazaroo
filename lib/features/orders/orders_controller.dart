@@ -28,6 +28,8 @@ class OrdersController extends AsyncNotifier<List<Order>> {
     required String note,
     required double deliveryFee,
     LatLng? deliveryAt,
+    bool byCourier = false,
+    String? vehicleId,
   }) async {
     final (:product, :quantity) = lines.first;
     final user = ref.read(authControllerProvider);
@@ -51,6 +53,8 @@ class OrdersController extends AsyncNotifier<List<Order>> {
       deliveryAddress: address,
       deliveryFee: deliveryFee,
       deliveryAt: deliveryAt,
+      byCourier: byCourier,
+      vehicleId: vehicleId,
       note: note,
       moreItems: [
         for (final l in lines.skip(1))
@@ -118,8 +122,9 @@ class OrdersController extends AsyncNotifier<List<Order>> {
 
   /// [notify] is off when something else already told the user.
   Future<void> updateStatus(String orderId, OrderStatus status,
-      {bool notify = true}) async {
-    final updated = _replace(await _repo.updateStatus(orderId, status));
+      {bool notify = true, String? courierSlip}) async {
+    final updated = _replace(await _repo.updateStatus(orderId, status,
+        courierSlip: courierSlip));
     await ref.read(jobsControllerProvider.notifier).orderChanged(updated);
     if (!notify) return;
     final isMine = updated.buyerId == AppConstants.currentUserId;
