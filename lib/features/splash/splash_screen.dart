@@ -35,7 +35,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     final loggedIn = ref.read(authControllerProvider) != null;
     if (!storage.getBool(LocalStorage.kOnboardingDone)) {
       context.go('/onboarding');
-    } else if (!loggedIn) {
+    } else if (!loggedIn && !storage.getBool(LocalStorage.kGuest)) {
       context.go('/login');
     } else if (!storage.getBool(LocalStorage.kLocationPromptSeen)) {
       context.go('/location-permission');

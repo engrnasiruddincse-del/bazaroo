@@ -12,6 +12,7 @@ import '../../core/widgets/states.dart';
 import '../../core/widgets/voice_input.dart';
 import '../../data/models/post.dart';
 import '../authentication/auth_controller.dart';
+import '../authentication/require_login.dart';
 import '../chat/widgets/chat_icon_button.dart';
 import '../location/location_controller.dart';
 import '../notifications/notifications_controller.dart';
@@ -336,9 +337,12 @@ class _PeopleStrip extends ConsumerWidget {
                               backgroundColor: AppColors.primaryLight,
                               foregroundColor: AppColors.primaryDark,
                               minimumSize: const Size.fromHeight(44)),
-                          onPressed: () => ref
-                              .read(followsControllerProvider.notifier)
-                              .toggle(s.id),
+                          onPressed: () {
+                            if (!requireLogin(context, ref)) return;
+                            ref
+                                .read(followsControllerProvider.notifier)
+                                .toggle(s.id);
+                          },
                           child: const Text('ফলো করুন'),
                         ),
                       ],
@@ -372,7 +376,7 @@ class _PostScreenState extends ConsumerState<PostScreen> {
   }
 
   void _send(Post post) {
-    if (_text.text.trim().isEmpty) return;
+    if (_text.text.trim().isEmpty || !requireLogin(context, ref)) return;
     ref.read(communityControllerProvider.notifier).comment(post, _text.text);
     _text.clear();
     FocusScope.of(context).unfocus();

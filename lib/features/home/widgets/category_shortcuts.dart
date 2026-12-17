@@ -12,7 +12,7 @@ class CategoryShortcuts extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final cats = ref.watch(categoriesProvider);
+    final cats = ref.watch(shopCategoriesProvider);
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
     return SizedBox(
       height: 74 + 32 * scale,

@@ -11,7 +11,10 @@ import '../auth_controller.dart';
 import '../widgets.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.next});
+
+  /// Where the person was going when asked to sign in.
+  final String? next;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -40,10 +43,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           .login(normalizedPhone(_phone), _password.text);
       if (!mounted) return;
       showAppSnack(context, 'সফলভাবে প্রবেশ করেছেন', kind: SnackKind.success);
-      final seen = ref
-          .read(localStorageProvider)
-          .getBool(LocalStorage.kLocationPromptSeen);
-      context.go(seen ? '/home' : '/location-permission');
+      if (!context.canPop()) {
+        _enter();
+      } else if (widget.next case final next?) {
+        context.pushReplacement(next);
+      } else {
+        context.pop();
+      }
     } catch (e) {
       if (mounted) {
         showAppSnack(context, ErrorMapper.toBangla(e), kind: SnackKind.error);
@@ -53,10 +59,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  void _enter() {
+    final seen = ref
+        .read(localStorageProvider)
+        .getBool(LocalStorage.kLocationPromptSeen);
+    context.go(seen ? '/home' : '/location-permission');
+  }
+
+  Future<void> _lookAround() async {
+    await ref.read(localStorageProvider).setBool(LocalStorage.kGuest, true);
+    if (mounted) _enter();
+  }
+
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
-      showBack: false,
+      showBack: context.canPop(),
       title: 'স্বাগতম! 👋',
       subtitle: 'মোবাইল নম্বর ও পাসওয়ার্ড দিয়ে প্রবেশ করুন',
       children: [
@@ -111,6 +129,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             onPressed: () => context.push('/register'),
           ),
         ),
+        if (!context.canPop())
+          Center(
+            child: TextButton(
+              onPressed: _lookAround,
+              child: const Text('অ্যাকাউন্ট ছাড়া ঘুরে দেখুন'),
+            ),
+          ),
         const SizedBox(height: 24),
         const DemoNotice(
           text: 'ডেমো সংস্করণ: পরীক্ষার জন্য মোবাইল ০১৭০০০০০০০০ এবং '

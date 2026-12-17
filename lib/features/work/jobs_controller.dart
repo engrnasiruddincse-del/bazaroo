@@ -61,12 +61,14 @@ class JobsController extends AsyncNotifier<List<Job>> {
     final done = next == JobStatus.done;
     await _update(job.copyWith(
         status: next, doneAt: done ? DateTime.now() : null));
-    if (!done || job.orderId == null) return;
+    if (job.orderId == null) return;
     final order = ref.read(orderByIdProvider(job.orderId!));
     if (order != null && order.status.isOpen) {
       await ref
           .read(ordersControllerProvider.notifier)
-          .updateStatus(order.id, OrderStatus.delivered);
+          .updateStatus(
+              order.id, done ? OrderStatus.delivered : OrderStatus.shipped,
+              notify: done);
     }
   }
 
@@ -91,8 +93,10 @@ class JobsController extends AsyncNotifier<List<Job>> {
       await create(Job(
         id: 'j${DateTime.now().microsecondsSinceEpoch}',
         kind: JobKind.delivery,
-        title:
-            '${order.productName} × ${Bn.number(order.quantity)} ${order.unit}',
+        title: [
+          for (final i in order.items)
+            '${i.name} × ${Bn.number(i.quantity)} ${i.unit}',
+        ].join(', '),
         pickup: user?.address.isNotEmpty == true
             ? user!.address
             : order.sellerName,

@@ -16,16 +16,12 @@ class MainMenu extends StatelessWidget {
             for (final (i, (emoji, title, subtitle, open))
                 in <(String, String, String, VoidCallback)>[
               ('🧺', 'বাজার', 'পণ্য কিনুন', () => context.push('/categories')),
-              ('🛠️', 'সেবা', 'কাজ করান', () => context.go('/services')),
+              ('🛠️', 'সেবা', 'কাজ করান', () => context.push('/services')),
               ('🛵', 'পরিবহন', 'গাড়ি বুক', () => context.push('/transport')),
-              ('📝', 'পোস্ট', 'সবার সাথে', () => context.go('/community')),
               ('📊', 'বাজারদর', 'আজকের দাম', () => context.push('/prices')),
               ('🌱', 'কৃষি পরামর্শ', 'জানুন, জানান',
                   () => context.push('/advice')),
-              ('❤️', 'পছন্দের পণ্য', 'জমিয়ে রাখুন',
-                  () => context.push('/favorites')),
               ('🌦️', 'আবহাওয়া', 'বৃষ্টির খবর', () => context.push('/weather')),
-              ('☎️', 'সাহায্য', 'কল করুন', () => context.push('/help')),
             ].indexed)
               PastelTile(
                   emoji: emoji,

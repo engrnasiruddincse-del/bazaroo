@@ -14,11 +14,13 @@ import '../../../core/widgets/photo_viewer.dart';
 import '../../../core/widgets/segmented_tabs.dart';
 import '../../../core/widgets/states.dart';
 import '../../authentication/auth_controller.dart';
+import '../../authentication/require_login.dart';
 import '../../chat/widgets/chat_icon_button.dart';
 import '../../community/community_controller.dart';
 import '../../community/post_card.dart';
 import '../../location/location_controller.dart';
 import '../products_controller.dart';
+import '../reviews.dart';
 import '../widgets/product_actions.dart';
 import '../widgets/product_card.dart';
 
@@ -191,9 +193,12 @@ class _SellerProfileScreenState extends ConsumerState<SellerProfileScreen> {
                         : _PillButton(
                             label: following ? 'ফলো করছেন' : 'ফলো করুন',
                             filled: !following,
-                            onPressed: () => ref
-                                .read(followsControllerProvider.notifier)
-                                .toggle(id)),
+                            onPressed: () {
+                              if (!requireLogin(context, ref)) return;
+                              ref
+                                  .read(followsControllerProvider.notifier)
+                                  .toggle(id);
+                            }),
                   ),
                   const SizedBox(width: 10),
                   Expanded(

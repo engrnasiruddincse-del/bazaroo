@@ -10,6 +10,8 @@ import '../../core/widgets/segmented_tabs.dart';
 import '../../core/widgets/states.dart';
 import '../../data/models/order.dart';
 import '../../data/repositories/repository_providers.dart';
+import '../authentication/auth_controller.dart';
+import '../authentication/require_login.dart';
 import '../orders/orders_controller.dart';
 import '../orders/widgets/order_card.dart';
 import '../weather/weather_screen.dart';
@@ -40,8 +42,13 @@ class ModeSwitch extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
         child: SegmentedTabs(
           labels: const ['🛒  কিনব', '🌱  বেচব'],
-          index: ref.watch(sellerModeProvider) ? 1 : 0,
-          onChanged: (i) => ref.read(sellerModeProvider.notifier).set(i == 1),
+          index: ref.watch(sellerModeProvider) && ref.watch(signedInProvider)
+              ? 1
+              : 0,
+          onChanged: (i) {
+            if (i == 1 && !requireLogin(context, ref)) return;
+            ref.read(sellerModeProvider.notifier).set(i == 1);
+          },
         ),
       );
 }

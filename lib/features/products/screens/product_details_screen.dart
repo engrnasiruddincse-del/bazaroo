@@ -8,13 +8,19 @@ import '../../../core/utils/bn_format.dart';
 import '../../../core/widgets/app_image.dart';
 import '../../../core/widgets/category_visuals.dart';
 import '../../../core/widgets/common.dart';
+import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/states.dart';
 import '../../../data/models/product.dart';
 import '../../../data/models/review.dart';
 import '../../../data/repositories/repository_providers.dart';
+import '../../authentication/require_login.dart';
+import '../../cart/cart_controller.dart';
+import '../../cart/cart_screen.dart';
 import '../../chat/chat_controller.dart';
 import '../../location/location_controller.dart';
 import '../products_controller.dart';
+import '../reviews.dart';
+import '../share_product.dart';
 import '../widgets/product_actions.dart';
 import '../widgets/product_card.dart';
 
@@ -65,7 +71,15 @@ class _DetailsViewState extends ConsumerState<_DetailsView> {
   Product get p => widget.product;
   bool get _isMine => p.sellerId == AppConstants.currentUserId;
 
+  void _addToCart() {
+    ref.read(cartControllerProvider.notifier).add(p);
+    final q = ref.read(cartControllerProvider)[p.id] ?? 1;
+    showAppSnack(context, 'কার্টে আছে: ${Bn.number(q)} ${p.unit}',
+        kind: SnackKind.success);
+  }
+
   Future<void> _message() async {
+    if (!requireLogin(context, ref)) return;
     final seller = ref.read(sellerByIdProvider(p.sellerId));
     setState(() => _startingChat = true);
     final conv = await ref.read(chatControllerProvider.notifier).start(
@@ -89,7 +103,7 @@ class _DetailsViewState extends ConsumerState<_DetailsView> {
     final seller = ref.watch(sellerByIdProvider(p.sellerId));
     final reviews = ref.watch(sellerReviewsProvider(p.sellerId));
     final isDemo = ref.watch(appConfigProvider).isDemo;
-    final similar = (ref.watch(activeProductsProvider).asData?.value ?? [])
+    final similar = (ref.watch(buyableProductsProvider).asData?.value ?? [])
         .where((x) => x.categoryId == p.categoryId && x.id != p.id)
         .take(8)
         .toList();
@@ -109,6 +123,16 @@ class _DetailsViewState extends ConsumerState<_DetailsView> {
               child: _CircleBack(),
             ),
             actions: [
+              _Circle(
+                child: IconButton(
+                  tooltip: 'শেয়ার করুন',
+                  onPressed: () => shareProduct(context, p),
+                  icon: const Icon(Icons.share_outlined, color: AppColors.text),
+                ),
+              ),
+              const SizedBox(width: 6),
+              const _Circle(child: CartIconButton(color: AppColors.text)),
+              const SizedBox(width: 6),
               Padding(
                 padding: const EdgeInsets.only(right: 10),
                 child: FavoriteButton(productId: p.id, size: 22),
@@ -326,7 +350,8 @@ class _DetailsViewState extends ConsumerState<_DetailsView> {
             SliverToBoxAdapter(
               child: Center(
                 child: TextButton.icon(
-                  onPressed: () => showReportSheet(context, p),
+                  onPressed: () => showReportSheet(context,
+                      title: 'পণ্যটি রিপোর্ট করুন', name: p.name),
                   icon: const Icon(Icons.flag_outlined, color: AppColors.error),
                   label: const Text('পণ্যটি রিপোর্ট করুন',
                       style: TextStyle(color: AppColors.error)),
@@ -353,8 +378,10 @@ class _DetailsViewState extends ConsumerState<_DetailsView> {
             ? null
             : () => openDialer(context, p.sellerName, phone),
         onMessage: _message,
-        onOrder: p.isActive && p.quantity > 0
-            ? () => showCheckoutSheet(context, p)
+        onCart: canOrder(p) ? _addToCart : null,
+        onOrder: canOrder(p)
+            ? () => showCheckoutSheet(
+                context, ref, [(product: p, quantity: 1)])
             : null,
         onEdit: () => context.push('/edit-product/${p.id}'),
       ),
@@ -368,6 +395,7 @@ class _BottomBar extends StatelessWidget {
     required this.startingChat,
     required this.onCall,
     required this.onMessage,
+    required this.onCart,
     required this.onOrder,
     required this.onEdit,
   });
@@ -376,6 +404,7 @@ class _BottomBar extends StatelessWidget {
   final bool startingChat;
   final VoidCallback? onCall;
   final VoidCallback onMessage;
+  final VoidCallback? onCart;
   final VoidCallback? onOrder;
   final VoidCallback onEdit;
 
@@ -419,12 +448,25 @@ class _BottomBar extends StatelessWidget {
                       tooltip: 'মেসেজ পাঠান',
                       onTap: startingChat ? null : onMessage,
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
+                    _SquareAction(
+                      icon: Icons.add_shopping_cart_rounded,
+                      label: 'কার্টে',
+                      tooltip: 'কার্টে রাখুন',
+                      onTap: onCart,
+                    ),
+                    const SizedBox(width: 8),
                     Expanded(
-                      child: ElevatedButton.icon(
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8)),
                         onPressed: onOrder,
-                        icon: const Icon(Icons.shopping_bag_rounded),
-                        label: Text(onOrder == null ? 'পাওয়া যাচ্ছে না' : 'অর্ডার করুন'),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(onOrder == null
+                              ? 'পাওয়া যাচ্ছে না'
+                              : 'অর্ডার করুন'),
+                        ),
                       ),
                     ),
                   ],
@@ -459,7 +501,7 @@ class _SquareAction extends StatelessWidget {
           borderRadius: BorderRadius.circular(Radii.md),
           onTap: onTap,
           child: SizedBox(
-            width: 62,
+            width: 56,
             height: 52,
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -478,6 +520,24 @@ class _SquareAction extends StatelessWidget {
       ),
     );
   }
+}
+
+/// White disc that keeps an app-bar button readable over the photo.
+class _Circle extends StatelessWidget {
+  const _Circle({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: SizedBox.square(
+          dimension: 42,
+          child: Material(
+              color: Colors.white,
+              shape: const CircleBorder(),
+              elevation: 1,
+              child: child),
+        ),
+      );
 }
 
 class _CircleBack extends StatelessWidget {

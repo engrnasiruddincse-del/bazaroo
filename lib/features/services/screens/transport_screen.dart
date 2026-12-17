@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/commission.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/pastel_tile.dart';
+import '../../work/job_widgets.dart';
 import '../../work/jobs_controller.dart';
 import '../services_controller.dart';
 import '../widgets/business_card.dart';
@@ -37,15 +38,7 @@ class TransportScreen extends ConsumerWidget {
             for (final j in trips.take(3))
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                child: SurfaceCard(
-                  padding: EdgeInsets.zero,
-                  onTap: () => context.push('/trip/${j.id}'),
-                  child: ListTile(
-                    title: Text('${j.title}: ${j.dropoff}'),
-                    subtitle: Text(jobHeadline(j)),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                  ),
-                ),
+                child: TripTile(job: j),
               ),
           ],
           const SectionHeader(title: 'কোন গাড়ি লাগবে?'),

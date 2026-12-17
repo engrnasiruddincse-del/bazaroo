@@ -9,16 +9,15 @@ import '../../../core/utils/bn_format.dart';
 import '../../../core/widgets/app_image.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/feedback.dart';
-import '../../../data/models/order.dart';
 import '../../../data/repositories/repository_providers.dart';
 import '../../authentication/auth_controller.dart';
+import '../../cart/cart_controller.dart';
 import '../../chat/chat_controller.dart';
 import '../../favorites/favorites_controller.dart';
 import '../../location/location_controller.dart';
 import '../../location/widgets/location_picker_sheet.dart';
 import '../../orders/orders_controller.dart';
 import '../../products/products_controller.dart';
-import '../../services/services_controller.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -35,6 +34,7 @@ class ProfileScreen extends ConsumerWidget {
     );
     if (!ok) return;
     await ref.read(authControllerProvider.notifier).logout();
+    await ref.read(localStorageProvider).setBool(LocalStorage.kGuest, false);
     if (context.mounted) {
       context.go('/login');
       showAppSnack(context, 'আপনি লগআউট করেছেন');
@@ -82,18 +82,11 @@ class ProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authControllerProvider);
+    if (user == null) return const _GuestProfile();
     final loc = ref.watch(locationControllerProvider).location;
     final myProducts = ref.watch(myProductsProvider).length;
     final favCount = ref.watch(favoritesControllerProvider).length;
     final purchases = ref.watch(purchasesProvider).asData?.value.length ?? 0;
-    final pendingSales = ref
-            .watch(salesProvider)
-            .asData
-            ?.value
-            .where((o) => o.status == OrderStatus.pending)
-            .length ??
-        0;
-    final pendingBookings = ref.watch(pendingIncomingBookingsProvider);
     final unreadChats = ref.watch(unreadChatCountProvider);
     final t = Theme.of(context).textTheme;
 
@@ -126,18 +119,18 @@ class ProfileScreen extends ConsumerWidget {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      AppAvatar(url: user?.avatarUrl, size: 76, name: user?.name),
+                      AppAvatar(url: user.avatarUrl, size: 76, name: user.name),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(user?.name ?? 'অতিথি',
+                            Text(user.name,
                                 style: t.titleLarge?.copyWith(color: Colors.white)),
-                            Text(Bn.digits(user?.phone ?? ''),
+                            Text(Bn.digits(user.phone),
                                 style: t.bodyMedium?.copyWith(color: Colors.white70)),
-                            if ((user?.address ?? '').isNotEmpty)
-                              Text(user!.address,
+                            if (user.address.isNotEmpty)
+                              Text(user.address,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: t.bodySmall?.copyWith(color: Colors.white70)),
@@ -193,29 +186,34 @@ class ProfileScreen extends ConsumerWidget {
                     () => context.push('/seller/${AppConstants.currentUserId}')),
                 _Item(Icons.chat_bubble_outline_rounded, 'মেসেজ',
                     () => context.push('/chats'), badge: unreadChats),
-                _Item(Icons.inventory_2_outlined, 'আমার পণ্য',
-                    () => context.push('/my-products')),
-                _Item(Icons.receipt_long_outlined, 'আমার অর্ডার',
-                    () => context.push('/orders'), badge: pendingSales),
-                _Item(Icons.event_note_outlined, 'সেবা ও দোকানের বুকিং',
-                    () => context.push('/bookings'), badge: pendingBookings),
+              ]),
+              const _GroupTitle('কেনাকাটা'),
+              _Group(children: [
+                _Item(Icons.shopping_cart_outlined, 'কার্ট',
+                    () => context.push('/cart'), badge: ref.watch(cartCountProvider)),
                 _Item(Icons.favorite_border_rounded, 'আমার পছন্দের তালিকা',
                     () => context.push('/favorites')),
+              ]),
+              const _GroupTitle('বিক্রি'),
+              _Group(children: [
+                _Item(Icons.inventory_2_outlined, 'আমার পণ্য',
+                    () => context.push('/my-products')),
                 _Item(Icons.dashboard_outlined, 'বিক্রেতা ড্যাশবোর্ড',
                     () => context.push('/dashboard')),
+                _Item(Icons.add_business_outlined, 'সেবা বা দোকান যোগ করুন',
+                    () => context.push('/add-business')),
+                _Item(Icons.family_restroom_rounded, 'পরিবারের সাহায্যকারী',
+                    () => context.push('/helpers')),
+              ]),
+              const _GroupTitle('আয় ও কাজ'),
+              _Group(children: [
                 _Item(Icons.two_wheeler_rounded, 'রাইডার ও চালকের কাজ',
                     () => context.push('/work')),
                 _Item(Icons.account_balance_wallet_outlined, 'আমার আয়',
                     () => context.push('/earnings')),
-                _Item(Icons.family_restroom_rounded, 'পরিবারের সাহায্যকারী',
-                    () => context.push('/helpers')),
-                _Item(Icons.add_business_outlined, 'সেবা বা দোকান যোগ করুন',
-                    () => context.push('/add-business')),
               ]),
-              const SizedBox(height: 12),
+              const _GroupTitle('অন্যান্য'),
               _Group(children: [
-                _Item(Icons.person_outline_rounded, 'প্রোফাইল সম্পাদনা',
-                    () => context.push('/edit-profile')),
                 _Item(Icons.translate_rounded, 'ভাষা',
                     () => _language(context, ref), trailingText: 'বাংলা'),
                 _Item(Icons.settings_outlined, 'সেটিংস',
@@ -230,7 +228,7 @@ class ProfileScreen extends ConsumerWidget {
               ]),
               const SizedBox(height: 16),
               Center(
-                child: Text('Bazaroo ডেমো সংস্করণ ১.৫.০',
+                child: Text('Bazaroo ডেমো সংস্করণ ${Bn.digits(AppConstants.appVersion)}',
                     style: t.bodySmall),
               ),
             ]),
@@ -239,6 +237,67 @@ class ProfileScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The profile tab for someone browsing without an account.
+class _GuestProfile extends StatelessWidget {
+  const _GuestProfile();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('প্রোফাইল')),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            SurfaceCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('প্রবেশ করলে যা যা পারবেন',
+                      style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 4),
+                  const Text(
+                      'অর্ডার, বিক্রি, মেসেজ, সেবা বুকিং, গাড়ি ডাকা ও পোস্ট।'),
+                  const SizedBox(height: 14),
+                  AppButton(
+                    label: 'প্রবেশ করুন',
+                    icon: Icons.login_rounded,
+                    onPressed: () => context.push('/login'),
+                  ),
+                  const SizedBox(height: 8),
+                  AppButton(
+                    label: 'নতুন অ্যাকাউন্ট তৈরি করুন',
+                    outlined: true,
+                    onPressed: () => context.push('/register'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            _Group(children: [
+              _Item(Icons.shopping_cart_outlined, 'কার্ট',
+                  () => context.push('/cart')),
+              _Item(Icons.favorite_border_rounded, 'আমার পছন্দের তালিকা',
+                  () => context.push('/favorites')),
+              _Item(Icons.settings_outlined, 'সেটিংস',
+                  () => context.push('/settings')),
+              _Item(Icons.support_agent_rounded, 'সাহায্য ও যোগাযোগ',
+                  () => context.push('/help')),
+            ]),
+          ],
+        ),
+      );
+}
+
+class _GroupTitle extends StatelessWidget {
+  const _GroupTitle(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+        child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+      );
 }
 
 class _Count extends StatelessWidget {

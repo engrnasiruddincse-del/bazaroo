@@ -16,10 +16,10 @@ enum OrderStatus {
 extension OrderStatusX on OrderStatus {
   String get label => switch (this) {
         OrderStatus.pending => 'অপেক্ষমাণ',
-        OrderStatus.confirmed => 'প্রস্তুত',
-        OrderStatus.preparing => 'প্রস্তুত',
+        OrderStatus.confirmed => 'নিশ্চিত হয়েছে',
+        OrderStatus.preparing => 'প্রস্তুত হচ্ছে',
         OrderStatus.readyForPickup => 'প্রস্তুত',
-        OrderStatus.shipped => 'প্রস্তুত',
+        OrderStatus.shipped => 'পথে আছে',
         OrderStatus.delivered => 'ডেলিভারি সম্পন্ন',
         OrderStatus.cancelled => 'বাতিল হয়েছে',
       };
@@ -52,24 +52,21 @@ extension OrderStatusX on OrderStatus {
       this == OrderStatus.pending || this == OrderStatus.confirmed;
 
   /// Position in the simple flow shown to people:
-  /// 0 received, 1 ready, 2 done. The finer statuses count as "ready".
+  /// 0 received, 1 ready, 2 done.
   int get step => switch (this) {
-        OrderStatus.pending || OrderStatus.cancelled => 0,
+        OrderStatus.readyForPickup || OrderStatus.shipped => 1,
         OrderStatus.delivered => 2,
-        _ => 1,
+        _ => 0,
       };
 
   /// What the seller moves the order to next.
   OrderStatus? get next => switch (this) {
-        OrderStatus.pending => OrderStatus.readyForPickup,
         OrderStatus.delivered || OrderStatus.cancelled => null,
-        _ => OrderStatus.delivered,
+        _ => step == 0 ? OrderStatus.readyForPickup : OrderStatus.delivered,
       };
 
   /// Seller's button for moving to [next].
-  String get nextAction => this == OrderStatus.pending
-      ? 'পণ্য প্রস্তুত'
-      : 'বিক্রি সম্পন্ন';
+  String get nextAction => step == 0 ? 'পণ্য প্রস্তুত' : 'বিক্রি সম্পন্ন';
 }
 
 class OrderEvent {
@@ -82,6 +79,45 @@ class OrderEvent {
   factory OrderEvent.fromJson(Map<String, dynamic> j) => OrderEvent(
         OrderStatus.values.byName(j['status'] as String),
         DateTime.parse(j['at'] as String),
+      );
+}
+
+/// One product in an order, with the price it was ordered at.
+class OrderItem {
+  const OrderItem({
+    required this.productId,
+    required this.name,
+    required this.image,
+    required this.unit,
+    required this.quantity,
+    required this.unitPrice,
+  });
+
+  final String productId;
+  final String name;
+  final String image;
+  final String unit;
+  final double quantity;
+  final double unitPrice;
+
+  double get total => quantity * unitPrice;
+
+  Map<String, dynamic> toJson() => {
+        'productId': productId,
+        'name': name,
+        'image': image,
+        'unit': unit,
+        'quantity': quantity,
+        'unitPrice': unitPrice,
+      };
+
+  factory OrderItem.fromJson(Map<String, dynamic> j) => OrderItem(
+        productId: j['productId'] as String,
+        name: j['name'] as String,
+        image: j['image'] as String? ?? '',
+        unit: j['unit'] as String,
+        quantity: (j['quantity'] as num).toDouble(),
+        unitPrice: (j['unitPrice'] as num).toDouble(),
       );
 }
 
@@ -107,6 +143,9 @@ class Order {
     this.deliveryAt,
     this.note = '',
     this.paymentMethod = 'ক্যাশ অন ডেলিভারি',
+    this.moreItems = const [],
+    this.rating,
+    this.review = '',
   });
 
   final String id;
@@ -132,16 +171,41 @@ class Order {
   final String note;
   final String paymentMethod;
 
+  /// Other products of the same seller in this order, after the first one.
+  final List<OrderItem> moreItems;
+
+  /// The buyer's stars (1–5) and words, once the goods have arrived.
+  final int? rating;
+  final String review;
+
+  List<OrderItem> get items => [
+        OrderItem(
+          productId: productId,
+          name: productName,
+          image: productImage,
+          unit: unit,
+          quantity: quantity,
+          unitPrice: unitPrice,
+        ),
+        ...moreItems,
+      ];
+
   /// Otherwise the buyer collects the goods.
   bool get homeDelivery => deliveryFee > 0;
 
-  double get subtotal => quantity * unitPrice;
+  double get subtotal => items.fold(0, (s, i) => s + i.total);
   double get total => subtotal + deliveryFee;
 
   /// Short human-readable code, e.g. BZ-1042.
   String get code => 'BZ-${id.replaceAll(RegExp(r'[^0-9]'), '').padLeft(4, '0')}';
 
-  Order copyWith({OrderStatus? status, List<OrderEvent>? history}) => Order(
+  Order copyWith({
+    OrderStatus? status,
+    List<OrderEvent>? history,
+    int? rating,
+    String? review,
+  }) =>
+      Order(
         id: id,
         productId: productId,
         productName: productName,
@@ -162,6 +226,9 @@ class Order {
         deliveryAt: deliveryAt,
         note: note,
         paymentMethod: paymentMethod,
+        moreItems: moreItems,
+        rating: rating ?? this.rating,
+        review: review ?? this.review,
       );
 
   Map<String, dynamic> toJson() => {
@@ -185,6 +252,9 @@ class Order {
         'deliveryAt': deliveryAt?.toJson(),
         'note': note,
         'paymentMethod': paymentMethod,
+        'moreItems': moreItems.map((i) => i.toJson()).toList(),
+        'rating': rating,
+        'review': review,
       };
 
   factory Order.fromJson(Map<String, dynamic> j) => Order(
@@ -210,5 +280,10 @@ class Order {
         deliveryAt: pointFromJson(j['deliveryAt']),
         note: j['note'] as String? ?? '',
         paymentMethod: j['paymentMethod'] as String? ?? 'ক্যাশ অন ডেলিভারি',
+        moreItems: (j['moreItems'] as List? ?? const [])
+            .map((e) => OrderItem.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        rating: j['rating'] as int?,
+        review: j['review'] as String? ?? '',
       );
 }

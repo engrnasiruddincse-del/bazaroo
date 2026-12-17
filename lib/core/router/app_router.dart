@@ -10,6 +10,7 @@ import '../../features/authentication/screens/otp_screen.dart';
 import '../../features/authentication/screens/phone_entry_screen.dart';
 import '../../features/authentication/screens/profile_setup_screen.dart';
 import '../../features/authentication/screens/set_password_screen.dart';
+import '../../features/cart/cart_screen.dart';
 import '../../features/categories/categories_screen.dart';
 import '../../features/chat/screens/chat_list_screen.dart';
 import '../../features/chat/screens/chat_screen.dart';
@@ -63,6 +64,15 @@ const _publicRoutes = {
   '/set-password',
 };
 
+/// Also open without an account: looking around. Everything else belongs to a
+/// person and asks them to sign in.
+const _guestRoutes = {
+  '/home', '/community', '/services', '/profile', '/categories', '/advice',
+  '/transport', '/weather', '/prices', '/post', '/business', '/products',
+  '/product', '/seller', '/sellers', '/search', '/favorites', '/cart',
+  '/settings', '/help', '/location-permission', //
+};
+
 OtpPurpose _purpose(GoRouterState s) =>
     s.uri.queryParameters['purpose'] == 'reset'
         ? OtpPurpose.resetPassword
@@ -75,13 +85,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final loggedIn = ref.read(authControllerProvider) != null;
       final path = state.matchedLocation;
-      if (!loggedIn && !_publicRoutes.contains(path)) return '/login';
+      if (!loggedIn &&
+          !_publicRoutes.contains(path) &&
+          !_guestRoutes.contains('/${path.split('/')[1]}')) {
+        return Uri(
+            path: '/login',
+            queryParameters: {'next': state.uri.toString()}).toString();
+      }
       return null;
     },
     routes: [
       GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
-      GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+      GoRoute(
+          path: '/login',
+          builder: (_, s) => LoginScreen(next: s.uri.queryParameters['next'])),
+      GoRoute(path: '/cart', builder: (_, _) => const CartScreen()),
       GoRoute(
         path: '/register',
         builder: (_, _) =>
@@ -127,7 +146,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ]),
           StatefulShellBranch(routes: [
             GoRoute(
-                path: '/services', builder: (_, _) => const ServicesScreen()),
+                path: '/my-orders', builder: (_, _) => const OrdersScreen()),
           ]),
           StatefulShellBranch(routes: [
             GoRoute(
@@ -137,6 +156,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
 
       // ---- full-screen pages ----------------------------------------------
+      GoRoute(path: '/services', builder: (_, _) => const ServicesScreen()),
       GoRoute(
           path: '/categories', builder: (_, _) => const CategoriesScreen()),
       GoRoute(

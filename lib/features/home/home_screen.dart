@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/states.dart';
 import '../../data/models/product.dart';
+import '../authentication/auth_controller.dart';
 import '../chat/chat_controller.dart';
 import '../notifications/notifications_controller.dart';
 import '../orders/orders_controller.dart';
@@ -19,8 +20,6 @@ import 'widgets/category_shortcuts.dart';
 import 'widgets/home_header.dart';
 import 'widgets/main_menu.dart';
 import 'widgets/nearby_section.dart';
-import 'widgets/sellers_row.dart';
-import 'widgets/services_strip.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -36,8 +35,8 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final products = ref.watch(activeProductsProvider);
-    final selling = ref.watch(sellerModeProvider);
+    final products = ref.watch(buyableProductsProvider);
+    final selling = ref.watch(sellerModeProvider) && ref.watch(signedInProvider);
     return Scaffold(
       body: RefreshIndicator(
         onRefresh: () => _refresh(ref),
@@ -60,7 +59,6 @@ class HomeScreen extends ConsumerWidget {
                 ),
               ),
               const SliverToBoxAdapter(child: CategoryShortcuts()),
-              const SliverToBoxAdapter(child: ServicesStrip()),
               if (products.hasError && !products.hasValue)
                 SliverFillRemaining(
                   hasScrollBody: false,
@@ -78,31 +76,9 @@ class HomeScreen extends ConsumerWidget {
                   subtitle: 'সবচেয়ে বেশি দেখা ও পছন্দ করা',
                   section: 'popular',
                 ),
-                _carousel(
-                  context,
-                  ref.watch(newestProductsProvider),
-                  title: '✨ নতুন যুক্ত হয়েছে',
-                  subtitle: 'সদ্য প্রকাশিত পণ্য',
-                  section: 'newest',
-                ),
                 SliverToBoxAdapter(
                   child: SectionHeader(
-                    title: '⭐ জনপ্রিয় বিক্রেতা',
-                    subtitle: 'বিশ্বস্ত ও উচ্চ রেটিংপ্রাপ্ত',
-                    onSeeAll: () => context.push('/sellers'),
-                  ),
-                ),
-                const SliverToBoxAdapter(child: PopularSellersRow()),
-                _carousel(
-                  context,
-                  ref.watch(nationwideProductsProvider),
-                  title: '🇧🇩 সারা দেশের পণ্য',
-                  subtitle: 'দেশের বিভিন্ন জেলা থেকে',
-                  section: 'nationwide',
-                ),
-                SliverToBoxAdapter(
-                  child: SectionHeader(
-                    title: '💚 আপনার জন্য প্রস্তাবিত',
+                    title: '💚 আপনার জন্য',
                     subtitle: 'আপনার পছন্দের ভিত্তিতে বাছাই করা',
                     onSeeAll: () =>
                         context.push('/products?section=recommended'),

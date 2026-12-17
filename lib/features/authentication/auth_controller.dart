@@ -40,5 +40,9 @@ class AuthController extends Notifier<AppUser?> {
   }
 }
 
+/// False while someone browses without an account.
+final signedInProvider =
+    Provider<bool>((ref) => ref.watch(authControllerProvider) != null);
+
 final authControllerProvider =
     NotifierProvider<AuthController, AppUser?>(AuthController.new);

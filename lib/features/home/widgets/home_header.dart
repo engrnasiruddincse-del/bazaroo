@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/services/speech_input.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/bn_format.dart';
 import '../../../core/widgets/bazaroo_logo.dart';
 import '../../../core/widgets/voice_input.dart';
+import '../../cart/cart_screen.dart';
 import '../../chat/chat_controller.dart';
 import '../../location/location_controller.dart';
 import '../../location/widgets/location_picker_sheet.dart';
@@ -41,6 +43,7 @@ class HomeHeader extends ConsumerWidget {
                 badge: unreadChats,
                 onTap: () => context.push('/chats'),
               ),
+              const CartIconButton(color: Colors.white),
               _HeaderIcon(
                 icon: Icons.notifications_none_rounded,
                 tooltip: 'নোটিফিকেশন',
@@ -158,7 +161,7 @@ class _HeaderIcon extends StatelessWidget {
       icon: Badge(
         isLabelVisible: badge > 0,
         backgroundColor: AppColors.secondary,
-        label: Text('$badge'),
+        label: Text(Bn.digits(badge)),
         child: Icon(icon, color: Colors.white, size: 26),
       ),
     );

@@ -39,28 +39,29 @@ class BookingsScreen extends ConsumerWidget {
               error: e,
               onRetry: () => ref.invalidate(bookingsControllerProvider)),
           data: (all) => TabBarView(children: [
-            _list(
-              context,
-              all
-                  .where((b) => b.customerId == AppConstants.currentUserId)
-                  .toList(),
-              asOwner: false,
-            ),
-            _list(
-              context,
-              all
-                  .where((b) => b.businessOwnerId == AppConstants.currentUserId)
-                  .toList(),
-              asOwner: true,
-            ),
+            for (final asOwner in [false, true])
+              BookingList(all: all, asOwner: asOwner),
           ]),
         ),
       ),
     );
   }
+}
 
-  Widget _list(BuildContext context, List<Booking> list,
-      {required bool asOwner}) {
+/// Bookings the user made, or ([asOwner]) received.
+class BookingList extends StatelessWidget {
+  const BookingList({super.key, required this.all, required this.asOwner});
+  final List<Booking> all;
+  final bool asOwner;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = [
+      for (final b in all)
+        if ((asOwner ? b.businessOwnerId : b.customerId) ==
+            AppConstants.currentUserId)
+          b,
+    ];
     if (list.isEmpty) {
       return EmptyState(
         emoji: asOwner ? '🏪' : '🛠️',
@@ -72,7 +73,7 @@ class BookingsScreen extends ConsumerWidget {
           FilledButton(
             onPressed: () => asOwner
                 ? context.push('/add-business')
-                : context.go('/services'),
+                : context.push('/services'),
             child: Text(asOwner ? 'ব্যবসা যোগ করুন' : 'সেবা খুঁজুন'),
           ),
         ],

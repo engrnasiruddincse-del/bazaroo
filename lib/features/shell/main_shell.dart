@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/bn_format.dart';
+import '../authentication/auth_controller.dart';
+import '../authentication/require_login.dart';
 import '../orders/orders_controller.dart';
 import '../../data/models/order.dart';
 import '../seller_mode/order_announcer.dart';
@@ -22,7 +25,7 @@ class MainShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(orderAnnouncerProvider);
+    if (ref.watch(signedInProvider)) ref.watch(orderAnnouncerProvider);
     final pendingBookings = ref.watch(pendingIncomingBookingsProvider);
     final pendingSales = ref.watch(salesProvider).asData?.value
             .where((o) => o.status == OrderStatus.pending)
@@ -69,18 +72,22 @@ class MainShell extends ConsumerWidget {
                   ),
                 ),
                 _NavItem(
-                  icon: Icons.home_repair_service_outlined,
-                  activeIcon: Icons.home_repair_service_rounded,
-                  label: 'সেবা',
+                  icon: Icons.receipt_long_outlined,
+                  activeIcon: Icons.receipt_long_rounded,
+                  label: 'অর্ডার',
                   selected: shell.currentIndex == 2,
-                  onTap: () => _go(2),
+                  badge: ref.watch(signedInProvider)
+                      ? pendingSales + pendingBookings
+                      : 0,
+                  onTap: () {
+                    if (requireLogin(context, ref)) _go(2);
+                  },
                 ),
                 _NavItem(
                   icon: Icons.person_outline_rounded,
                   activeIcon: Icons.person_rounded,
                   label: 'প্রোফাইল',
                   selected: shell.currentIndex == 3,
-                  badge: pendingSales + pendingBookings,
                   onTap: () => _go(3),
                 ),
               ],
@@ -164,7 +171,7 @@ class _NavItem extends StatelessWidget {
             children: [
               Badge(
                 isLabelVisible: badge > 0,
-                label: Text('$badge'),
+                label: Text(Bn.digits(badge)),
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 200),
                   child: Icon(selected ? activeIcon : icon,

@@ -9,9 +9,11 @@ import '../../../core/utils/bn_format.dart';
 import '../../../core/widgets/app_image.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/feedback.dart';
+import '../../../core/widgets/rating_form.dart';
 import '../../../core/widgets/states.dart';
 import '../../../data/models/job.dart';
 import '../../../data/models/order.dart';
+import '../../cart/cart_controller.dart';
 import '../../chat/chat_controller.dart';
 import '../../products/products_controller.dart';
 import '../../products/widgets/product_actions.dart';
@@ -58,6 +60,47 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _rate(Order o, int stars, String review) async {
+    try {
+      await ref
+          .read(ordersControllerProvider.notifier)
+          .rate(o.id, stars, review);
+      if (mounted) {
+        showAppSnack(
+          context,
+          'ধন্যবাদ! আপনার মতামত বিক্রেতার পাতায় দেখাবে।',
+          kind: SnackKind.success,
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        showAppSnack(context, ErrorMapper.toBangla(e), kind: SnackKind.error);
+      }
+    }
+  }
+
+  /// Puts the same goods back in the cart, at today's prices.
+  void _again(Order o) {
+    final cart = ref.read(cartControllerProvider.notifier);
+    var added = 0;
+    for (final item in o.items) {
+      final p = ref.read(productByIdProvider(item.productId));
+      if (p == null || !canOrder(p)) continue;
+      cart.setQuantity(p, item.quantity);
+      added++;
+    }
+    if (added < o.items.length) {
+      showAppSnack(
+        context,
+        added == 0
+            ? 'পণ্যটি এখন আর পাওয়া যাচ্ছে না'
+            : 'কিছু পণ্য এখন আর পাওয়া যাচ্ছে না, বাকিগুলো কার্টে আছে',
+        kind: added == 0 ? SnackKind.error : SnackKind.info,
+      );
+    }
+    if (added > 0) context.push('/cart');
   }
 
   @override
@@ -139,33 +182,46 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen> {
             JobTracker(job: job),
             const SizedBox(height: 12),
           ],
-          SurfaceCard(
-            onTap: () => context.push('/product/${order.productId}'),
-            child: Row(
-              children: [
-                AppImage(
-                  order.productImage,
-                  width: 72,
-                  height: 72,
-                  borderRadius: BorderRadius.circular(Radii.md),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(order.productName, style: t.titleSmall),
-                      Text(
-                        '${Bn.number(order.quantity)} ${order.unit} × ${Bn.currency(order.unitPrice)}',
-                        style: t.bodyMedium,
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right_rounded),
-              ],
+          if (!asSeller && order.status == OrderStatus.delivered) ...[
+            SurfaceCard(
+              child: RatingForm(
+                question: 'পণ্য কেমন পেলেন?',
+                rating: order.rating,
+                review: order.review,
+                onSend: (stars, review) => _rate(order, stars, review),
+              ),
             ),
-          ),
+            const SizedBox(height: 12),
+          ],
+          for (final (i, item) in order.items.indexed)
+            SurfaceCard(
+              margin: i == 0 ? null : const EdgeInsets.only(top: 8),
+              onTap: () => context.push('/product/${item.productId}'),
+              child: Row(
+                children: [
+                  AppImage(
+                    item.image,
+                    width: 64,
+                    height: 64,
+                    borderRadius: BorderRadius.circular(Radii.md),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(item.name, style: t.titleSmall),
+                        Text(
+                          '${Bn.number(item.quantity)} ${item.unit} × ${Bn.currency(item.unitPrice)}',
+                          style: t.bodyMedium,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded),
+                ],
+              ),
+            ),
           const SizedBox(height: 12),
           SurfaceCard(
             child: Column(
@@ -196,8 +252,12 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen> {
                   asSeller ? 'ক্রেতা' : 'বিক্রেতা',
                   asSeller ? order.buyerName : order.sellerName,
                 ),
-                _Row(order.homeDelivery ? 'ডেলিভারি ঠিকানা' : 'ডেলিভারি',
-                    order.homeDelivery ? order.deliveryAddress : 'ক্রেতা নিজে নিয়ে যাবেন'),
+                _Row(
+                  order.homeDelivery ? 'ডেলিভারি ঠিকানা' : 'ডেলিভারি',
+                  order.homeDelivery
+                      ? order.deliveryAddress
+                      : 'ক্রেতা নিজে নিয়ে যাবেন',
+                ),
                 if (order.note.isNotEmpty) _Row('নোট', order.note),
                 const SizedBox(height: 10),
                 Row(
@@ -274,20 +334,27 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen> {
     final onTheWay = job?.status == JobStatus.started;
     final canCancel =
         !onTheWay && (asSeller ? o.status.isOpen : o.status.buyerCanCancel);
-    if (!canCancel) return null;
+    final again = !asSeller && !o.status.isOpen;
+    if (!canCancel && !again) return null;
     return Container(
       color: AppColors.surface,
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
       child: SafeArea(
         top: false,
-        child: AppButton(
-          label: 'অর্ডার বাতিল করুন',
-          icon: Icons.cancel_outlined,
-          outlined: asSeller,
-          color: AppColors.error,
-          loading: _busy,
-          onPressed: () => _cancel(o),
-        ),
+        child: again
+            ? AppButton(
+                label: 'আবার অর্ডার করুন',
+                icon: Icons.replay_rounded,
+                onPressed: () => _again(o),
+              )
+            : AppButton(
+                label: 'অর্ডার বাতিল করুন',
+                icon: Icons.cancel_outlined,
+                outlined: asSeller,
+                color: AppColors.error,
+                loading: _busy,
+                onPressed: () => _cancel(o),
+              ),
       ),
     );
   }

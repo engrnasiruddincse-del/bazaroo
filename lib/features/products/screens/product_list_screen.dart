@@ -85,6 +85,9 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
       ListSection.nearby => ref.watch(nearbyProductsProvider),
       ListSection.nationwide => ref.watch(nationwideProductsProvider),
       ListSection.recommended => ref.watch(recommendedProductsProvider),
+      ListSection.popular ||
+      ListSection.newest =>
+        ref.watch(buyableProductsProvider),
       _ => ref.watch(activeProductsProvider),
     };
     return v.asData?.value ?? const [];

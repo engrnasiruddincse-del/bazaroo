@@ -37,15 +37,23 @@ class MockOrderRepository implements OrderRepository {
   }
 
   @override
-  Future<Order> updateStatus(String orderId, OrderStatus status) async {
+  Future<Order> updateStatus(String orderId, OrderStatus status) => _change(
+      orderId,
+      (o) => o.copyWith(
+            status: status,
+            history: [...o.history, OrderEvent(status, DateTime.now())],
+          ));
+
+  @override
+  Future<Order> rate(String orderId, int stars, String review) =>
+      _change(orderId, (o) => o.copyWith(rating: stars, review: review));
+
+  Future<Order> _change(String orderId, Order Function(Order) edit) async {
     await Future.delayed(const Duration(milliseconds: 350));
     final orders = _load();
     final i = orders.indexWhere((o) => o.id == orderId);
     if (i < 0) throw const AppFailure('অর্ডারটি খুঁজে পাওয়া যায়নি।');
-    final updated = orders[i].copyWith(
-      status: status,
-      history: [...orders[i].history, OrderEvent(status, DateTime.now())],
-    );
+    final updated = edit(orders[i]);
     orders[i] = updated;
     await _save(orders);
     return updated;

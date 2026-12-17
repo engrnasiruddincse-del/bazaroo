@@ -96,7 +96,7 @@ class StepsRow extends StatelessWidget {
 /// Sentence read aloud for one order.
 String orderSpeech(Order o) =>
     '${o.status == OrderStatus.pending ? 'নতুন অর্ডার এসেছে। ' : ''}'
-    '${o.buyerName}, ${Bn.number(o.quantity)} ${o.unit} ${o.productName}। '
+    '${o.buyerName}, ${o.items.map((i) => '${Bn.number(i.quantity)} ${i.unit} ${i.name}').join(', ')}। '
     'পণ্যের দাম ${Bn.number(o.subtotal)} টাকা। '
     '${o.homeDelivery ? 'ঠিকানা, ${o.deliveryAddress}।' : 'ক্রেতা নিজে এসে নিয়ে যাবেন।'}';
 

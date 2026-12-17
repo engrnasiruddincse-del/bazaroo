@@ -7,18 +7,14 @@ import '../location/location_controller.dart';
 import '../products/products_controller.dart';
 
 final popularProductsProvider = Provider<AsyncValue<List<Product>>>((ref) =>
-    ref.watch(activeProductsProvider).whenData(
+    ref.watch(buyableProductsProvider).whenData(
         (l) => [...l]..sort((a, b) => b.popularity.compareTo(a.popularity))));
-
-final newestProductsProvider = Provider<AsyncValue<List<Product>>>((ref) =>
-    ref.watch(activeProductsProvider).whenData(
-        (l) => [...l]..sort((a, b) => b.createdAt.compareTo(a.createdAt))));
 
 /// Products from across the country: farthest-first variety when the user's
 /// location is known (one per district first), otherwise all by district.
 final nationwideProductsProvider = Provider<AsyncValue<List<Product>>>((ref) {
   final loc = ref.watch(locationControllerProvider).location;
-  return ref.watch(activeProductsProvider).whenData((l) {
+  return ref.watch(buyableProductsProvider).whenData((l) {
     final sorted = [...l]..sort((a, b) {
         final da = distanceToProduct(loc, a) ?? 0;
         final db = distanceToProduct(loc, b) ?? 0;
@@ -38,7 +34,7 @@ final nationwideProductsProvider = Provider<AsyncValue<List<Product>>>((ref) {
 /// popular items.
 final recommendedProductsProvider = Provider<AsyncValue<List<Product>>>((ref) {
   final favs = ref.watch(favoritesControllerProvider);
-  return ref.watch(activeProductsProvider).whenData((l) {
+  return ref.watch(buyableProductsProvider).whenData((l) {
     final favCats =
         l.where((p) => favs.contains(p.id)).map((p) => p.categoryId).toSet();
     int score(Product p) =>

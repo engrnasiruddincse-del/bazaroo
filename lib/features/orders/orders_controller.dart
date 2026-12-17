@@ -6,10 +6,10 @@ import '../../core/constants/commission.dart';
 import '../../core/utils/bn_format.dart';
 import '../../data/models/app_notification.dart';
 import '../../data/models/order.dart';
-import '../../data/models/product.dart';
 import '../../data/repositories/interfaces/order_repository.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../authentication/auth_controller.dart';
+import '../cart/cart_controller.dart';
 import '../notifications/notifications_controller.dart';
 import '../products/products_controller.dart';
 import '../work/jobs_controller.dart';
@@ -23,13 +23,13 @@ class OrdersController extends AsyncNotifier<List<Order>> {
   List<Order> get _current => state.asData?.value ?? const [];
 
   Future<Order> placeOrder({
-    required Product product,
-    required double quantity,
+    required List<CartLine> lines,
     required String address,
     required String note,
     required double deliveryFee,
     LatLng? deliveryAt,
   }) async {
+    final (:product, :quantity) = lines.first;
     final user = ref.read(authControllerProvider);
     final now = DateTime.now();
     final order = Order(
@@ -52,13 +52,24 @@ class OrdersController extends AsyncNotifier<List<Order>> {
       deliveryFee: deliveryFee,
       deliveryAt: deliveryAt,
       note: note,
+      moreItems: [
+        for (final l in lines.skip(1))
+          OrderItem(
+            productId: l.product.id,
+            name: l.product.name,
+            image: l.product.primaryImage,
+            unit: l.product.unit,
+            quantity: l.quantity,
+            unitPrice: l.product.price,
+          ),
+      ],
     );
     final saved = await _repo.placeOrder(order);
     state = AsyncData([saved, ..._current]);
     await ref.read(notificationsControllerProvider.notifier).push(
           title: 'অর্ডার পাঠানো হয়েছে',
           body:
-              '"${product.name}" এর জন্য আপনার অর্ডার (${Bn.currency(saved.total)}) বিক্রেতার কাছে পাঠানো হয়েছে।',
+              '"${product.name}"${lines.length > 1 ? ' ও আরও ${Bn.digits(lines.length - 1)}টি পণ্য' : ''} এর জন্য আপনার অর্ডার (${Bn.currency(saved.total)}) বিক্রেতার কাছে পাঠানো হয়েছে।',
           type: NotificationType.order,
           route: '/order/${saved.id}',
         );
@@ -94,12 +105,23 @@ class OrdersController extends AsyncNotifier<List<Order>> {
     state = AsyncData([saved, ..._current]);
   }
 
-  Future<void> updateStatus(String orderId, OrderStatus status) async {
-    final updated = await _repo.updateStatus(orderId, status);
+  Order _replace(Order order) {
     state = AsyncData([
-      for (final o in _current) o.id == orderId ? updated : o,
+      for (final o in _current) o.id == order.id ? order : o,
     ]);
+    return order;
+  }
+
+  /// The buyer's opinion of a finished order.
+  Future<void> rate(String orderId, int stars, String review) async =>
+      _replace(await _repo.rate(orderId, stars, review));
+
+  /// [notify] is off when something else already told the user.
+  Future<void> updateStatus(String orderId, OrderStatus status,
+      {bool notify = true}) async {
+    final updated = _replace(await _repo.updateStatus(orderId, status));
     await ref.read(jobsControllerProvider.notifier).orderChanged(updated);
+    if (!notify) return;
     final isMine = updated.buyerId == AppConstants.currentUserId;
     await ref.read(notificationsControllerProvider.notifier).push(
           title: 'অর্ডারের অবস্থা: ${status.label}',

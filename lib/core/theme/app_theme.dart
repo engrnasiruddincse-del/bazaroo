@@ -29,7 +29,11 @@ class AppTheme {
       labelLarge: t.labelLarge?.copyWith(
         fontSize: 15, fontWeight: FontWeight.w600),
       labelMedium: t.labelMedium?.copyWith(fontWeight: FontWeight.w600),
-    ).apply(bodyColor: AppColors.text, displayColor: AppColors.text);
+    ).apply(
+      bodyColor: AppColors.text,
+      displayColor: AppColors.text,
+      fontFamilyFallback: const ['BazarooEmoji'],
+    );
   }
 
   static ThemeData get light {

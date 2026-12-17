@@ -5,12 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/storage/local_storage.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/bn_format.dart';
 import '../../../core/widgets/bazaroo_logo.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../../data/repositories/repository_providers.dart';
 import '../../location/location_controller.dart';
 import '../../location/widgets/location_picker_sheet.dart';
+import '../../notifications/notifications_controller.dart';
 import '../../search/recent_searches_controller.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -21,10 +23,6 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  late bool _notifications = ref
-      .read(localStorageProvider)
-      .getBool(LocalStorage.kNotificationsEnabled, fallback: true);
-
   @override
   Widget build(BuildContext context) {
     final loc = ref.watch(locationControllerProvider).location;
@@ -42,14 +40,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   secondary: const Icon(Icons.notifications_outlined,
                       color: AppColors.primary),
                   title: const Text('নোটিফিকেশন'),
-                  subtitle: const Text('অর্ডার ও মেসেজের খবর পান'),
-                  value: _notifications,
-                  onChanged: (v) {
-                    setState(() => _notifications = v);
-                    ref
-                        .read(localStorageProvider)
-                        .setBool(LocalStorage.kNotificationsEnabled, v);
-                  },
+                  subtitle: const Text(
+                      'বন্ধ থাকলে নতুন খবরের সংখ্যা দেখাবে না, তালিকায় সব থাকবে'),
+                  value: ref.watch(notificationsEnabledProvider),
+                  onChanged:
+                      ref.read(notificationsEnabledProvider.notifier).set,
                 ),
                 const Divider(indent: 56, height: 1),
                 ListTile(
@@ -106,6 +101,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       LocalStorage.kNotifications,
                       LocalStorage.kSellDraft,
                       LocalStorage.kFavorites,
+                      LocalStorage.kCart,
                     ]) {
                       await s.remove(k);
                     }
@@ -130,14 +126,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
                 const SizedBox(height: 8),
                 Text(
-                  'সংস্করণ ১.৫.০ • ${config.isDemo ? 'ডেমো মোড (লোকাল ডেটা)' : 'লাইভ'}',
+                  'সংস্করণ ${Bn.digits(AppConstants.appVersion)} • ${config.isDemo ? 'ডেমো মোড (লোকাল ডেটা)' : 'লাইভ'}',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 TextButton(
                   onPressed: () => showLicensePage(
                     context: context,
                     applicationName: 'Bazaroo – বাজারু',
-                    applicationVersion: '১.৫.০',
+                    applicationVersion: Bn.digits(AppConstants.appVersion),
                   ),
                   child: const Text('লাইসেন্স তথ্য'),
                 ),

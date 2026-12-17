@@ -49,7 +49,9 @@ class OrderCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: t.titleSmall),
                     Text(
-                      '${Bn.number(order.quantity)} ${order.unit} × ${Bn.currency(order.unitPrice)}',
+                      order.moreItems.isEmpty
+                          ? '${Bn.number(order.quantity)} ${order.unit} × ${Bn.currency(order.unitPrice)}'
+                          : 'ও আরও ${Bn.digits(order.moreItems.length)}টি পণ্য',
                       style: t.bodySmall,
                     ),
                     Text(

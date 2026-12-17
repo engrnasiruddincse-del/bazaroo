@@ -12,6 +12,7 @@ import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/states.dart';
 import '../../../data/models/service.dart';
 import '../../authentication/auth_controller.dart';
+import '../../authentication/require_login.dart';
 import '../../chat/chat_controller.dart';
 import '../../products/widgets/product_actions.dart';
 import '../services_controller.dart';
@@ -47,12 +48,14 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
   }
 
   Future<void> _chat(Business b) async {
+    if (!requireLogin(context, ref)) return;
     final conv = await ref.read(chatControllerProvider.notifier).start(
         otherUserId: b.ownerId, otherName: b.name, otherAvatar: '');
     if (mounted) context.push('/chat/${conv.id}');
   }
 
   Future<void> _checkout(Business b) async {
+    if (!requireLogin(context, ref)) return;
     final lines = [
       for (final o in b.offerings)
         if (_cart[o.id] case final q?)

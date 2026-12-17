@@ -36,6 +36,9 @@ class LocalStorage {
   static const kAnnouncedOrders = 'announced_orders';
   static const kFamilyHelpers = 'family_helpers';
   static const kCoverPhoto = 'cover_photo';
+  static const kCart = 'cart';
+  static const kBlockedPeople = 'blocked_people';
+  static const kGuest = 'browsing_as_guest';
   static const kHiddenPosts = 'hidden_posts';
   static const kHomeLayoutGrid = 'listing_grid';
 

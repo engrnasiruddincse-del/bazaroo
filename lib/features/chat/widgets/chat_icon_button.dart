@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/bn_format.dart';
+import '../../authentication/require_login.dart';
 import '../chat_controller.dart';
 
 /// App-bar shortcut to all chats, with the unread count.
@@ -32,6 +33,7 @@ Future<void> openChatWith(
   required String name,
   required String avatar,
 }) async {
+  if (!requireLogin(context, ref)) return;
   final conv = await ref
       .read(chatControllerProvider.notifier)
       .start(otherUserId: userId, otherName: name, otherAvatar: avatar);

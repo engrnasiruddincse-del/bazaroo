@@ -12,6 +12,7 @@ import '../../core/widgets/feedback.dart';
 import '../../core/widgets/photo_viewer.dart';
 import '../../data/models/post.dart';
 import '../chat/widgets/chat_icon_button.dart';
+import '../authentication/require_login.dart';
 import '../products/products_controller.dart';
 import 'community_controller.dart';
 
@@ -93,9 +94,12 @@ class PostCard extends ConsumerWidget {
                             ),
                             if (!mine)
                               InkWell(
-                                onTap: () => ref
-                                    .read(followsControllerProvider.notifier)
-                                    .toggle(p.authorId),
+                                onTap: () {
+                                  if (!requireLogin(context, ref)) return;
+                                  ref
+                                      .read(followsControllerProvider.notifier)
+                                      .toggle(p.authorId);
+                                },
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 8, vertical: 4),
@@ -228,9 +232,12 @@ class PostCard extends ConsumerWidget {
                       : Icons.favorite_border_rounded,
                   label: 'লাইক',
                   color: p.likedByMe ? AppColors.error : AppColors.textMuted,
-                  onTap: () => ref
-                      .read(communityControllerProvider.notifier)
-                      .toggleLike(p),
+                  onTap: () {
+                    if (!requireLogin(context, ref)) return;
+                    ref
+                        .read(communityControllerProvider.notifier)
+                        .toggleLike(p);
+                  },
                 ),
                 if (!full)
                   _Action(

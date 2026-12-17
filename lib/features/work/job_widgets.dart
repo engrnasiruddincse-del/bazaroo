@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -10,6 +11,7 @@ import '../../core/utils/bn_format.dart';
 import '../../core/widgets/app_image.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/feedback.dart';
+import '../../core/widgets/rating_form.dart';
 import '../../data/models/job.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../orders/widgets/order_steps.dart';
@@ -45,6 +47,23 @@ Future<void> openLink(Uri uri) async {
     throw AppFailure('অ্যাপটি খোলা যায়নি।', cause: e);
   }
   if (!opened) throw const AppFailure('অ্যাপটি খোলা যায়নি।');
+}
+
+/// One of the user's trips in a list.
+class TripTile extends StatelessWidget {
+  const TripTile({super.key, required this.job});
+  final Job job;
+
+  @override
+  Widget build(BuildContext context) => SurfaceCard(
+        padding: EdgeInsets.zero,
+        onTap: () => context.push('/trip/${job.id}'),
+        child: ListTile(
+          title: Text('${job.title}: ${job.dropoff}'),
+          subtitle: Text(jobHeadline(job)),
+          trailing: const Icon(Icons.chevron_right_rounded),
+        ),
+      );
 }
 
 /// "From" above "to", joined by a line.
@@ -171,80 +190,19 @@ class JobTracker extends ConsumerWidget {
 }
 
 /// Stars for the rider or driver, once, after the work is done.
-class _RateWorker extends ConsumerStatefulWidget {
+class _RateWorker extends ConsumerWidget {
   const _RateWorker({required this.job});
   final Job job;
 
   @override
-  ConsumerState<_RateWorker> createState() => _RateWorkerState();
-}
-
-class _RateWorkerState extends ConsumerState<_RateWorker> {
-  int _stars = 0;
-  final _review = TextEditingController();
-  bool _busy = false;
-
-  @override
-  void dispose() {
-    _review.dispose();
-    super.dispose();
-  }
-
-  Future<void> _send() async {
-    setState(() => _busy = true);
-    await tryJob(
-        context,
-        () => ref
-            .read(jobsControllerProvider.notifier)
-            .rate(widget.job, _stars, _review.text.trim()));
-    if (mounted) setState(() => _busy = false);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final j = widget.job;
-    final t = Theme.of(context).textTheme;
-    if (j.rating != null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('আপনার রেটিং', style: t.titleSmall),
-          RatingStars(rating: j.rating!.toDouble(), size: 26),
-          if (j.review.isNotEmpty) Text(j.review, style: t.bodyMedium),
-        ],
+  Widget build(BuildContext context, WidgetRef ref) => RatingForm(
+        question: '${job.workerName} কেমন ছিলেন?',
+        rating: job.rating,
+        review: job.review,
+        onSend: (stars, review) => tryJob(
+            context,
+            () => ref
+                .read(jobsControllerProvider.notifier)
+                .rate(job, stars, review)),
       );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('${j.workerName} কেমন ছিলেন?', style: t.titleSmall),
-        const SizedBox(height: 4),
-        FittedBox(
-          child: Row(
-            children: [
-              for (var i = 1; i <= 5; i++)
-                IconButton(
-                  tooltip: '${Bn.digits(i)} তারা',
-                  onPressed: () => setState(() => _stars = i),
-                  icon: Icon(
-                      i <= _stars
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
-                      size: 40,
-                      color: AppColors.secondary),
-                ),
-            ],
-          ),
-        ),
-        if (_stars > 0) ...[
-          TextField(
-            controller: _review,
-            decoration: const InputDecoration(labelText: 'কিছু বলতে চান? (ঐচ্ছিক)'),
-          ),
-          const SizedBox(height: 10),
-          AppButton(label: 'রেটিং দিন', loading: _busy, onPressed: _send),
-        ],
-      ],
-    );
-  }
 }

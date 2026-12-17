@@ -94,6 +94,18 @@ bool matchesQuery(Product p, String query, List<Category> categories) {
   return q.split(RegExp(r'\s+')).every(haystack.contains);
 }
 
+/// How well [p] fits [query]: 0 the name has every word, 1 its kind does,
+/// 2 only the description, seller or place does.
+int matchRank(Product p, String query, List<Category> categories) {
+  final words = _norm(query).split(RegExp(r'\s+'));
+  final name = _norm(p.name);
+  if (words.every(name.contains)) return 0;
+  final category =
+      categories.where((c) => c.id == p.categoryId).map((c) => c.name).join();
+  final kind = _norm('$name ${p.subcategory ?? ''} $category');
+  return words.every(kind.contains) ? 1 : 2;
+}
+
 /// Filters and sorts [products]. Only active products are returned.
 List<Product> applyProductFilter(
   List<Product> products,
@@ -133,5 +145,11 @@ List<Product> applyProductFilter(
     case SortOption.popular:
       result.sort((a, b) => b.popularity.compareTo(a.popularity));
   }
-  return result;
+  if (f.query.trim().isEmpty) return result;
+  // Best matches first, each group keeping the chosen order.
+  final ranked = <List<Product>>[[], [], []];
+  for (final p in result) {
+    ranked[matchRank(p, f.query, categories)].add(p);
+  }
+  return [for (final group in ranked) ...group];
 }

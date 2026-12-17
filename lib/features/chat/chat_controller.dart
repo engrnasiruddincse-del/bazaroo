@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/storage/local_storage.dart';
 import '../../data/models/chat.dart';
 import '../../data/repositories/interfaces/chat_repository.dart';
 import '../../data/repositories/repository_providers.dart';
+import '../authentication/auth_controller.dart';
 
 class ChatController extends AsyncNotifier<List<Conversation>> {
   ChatRepository get _repo => ref.read(chatRepositoryProvider);
@@ -24,6 +26,9 @@ class ChatController extends AsyncNotifier<List<Conversation>> {
   List<Conversation> get _current => state.asData?.value ?? const [];
 
   void _onIncoming(ChatMessage m) {
+    final from =
+        _current.where((c) => c.id == m.conversationId).firstOrNull?.otherUserId;
+    if (ref.read(blockedPeopleProvider).contains(from)) return;
     final isOpen = openConversationId == m.conversationId;
     state = AsyncData([
       for (final c in _current)
@@ -108,7 +113,27 @@ final chatControllerProvider =
     AsyncNotifierProvider<ChatController, List<Conversation>>(
         ChatController.new);
 
+/// People whose messages the user no longer wants.
+class BlockedPeople extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => ref
+      .watch(localStorageProvider)
+      .getStringList(LocalStorage.kBlockedPeople)
+      .toSet();
+
+  Future<void> set(String userId, {required bool blocked}) async {
+    state = blocked ? {...state, userId} : ({...state}..remove(userId));
+    await ref
+        .read(localStorageProvider)
+        .setStringList(LocalStorage.kBlockedPeople, state.toList());
+  }
+}
+
+final blockedPeopleProvider =
+    NotifierProvider<BlockedPeople, Set<String>>(BlockedPeople.new);
+
 final unreadChatCountProvider = Provider<int>((ref) {
+  if (!ref.watch(signedInProvider)) return 0;
   final list = ref.watch(chatControllerProvider).asData?.value ?? [];
   return list.fold(0, (sum, c) => sum + c.unreadCount);
 });

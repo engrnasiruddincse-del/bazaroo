@@ -69,7 +69,7 @@ void main() {
 
     expect(find.text('আপনার এলাকার বাজার এখন হাতের মুঠোয়!'), findsOneWidget);
     expect(find.text('কী খুঁজছেন? বলুন...'), findsOneWidget);
-    for (final label in ['হোম', 'পোস্ট', 'যোগ করুন', 'সেবা', 'প্রোফাইল']) {
+    for (final label in ['হোম', 'পোস্ট', 'যোগ করুন', 'অর্ডার', 'প্রোফাইল']) {
       expect(find.text(label), findsWidgets);
     }
     expect(find.text('কী করতে চান?'), findsOneWidget);
@@ -81,11 +81,31 @@ void main() {
     await tester.pump();
     expect(find.text('আমার এলাকা'), findsOneWidget);
 
-    await tester.tap(find.text('সেবা').last);
+    await tester.tap(find.text('অর্ডার').last);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    for (final tab in ['কেনাকাটা', 'বিক্রি', 'বুকিং', 'যাত্রা']) {
+      expect(find.text(tab), findsOneWidget);
+    }
+    await tester.tap(find.text('যাত্রা'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('গাড়ি ডাকুন'), findsOneWidget);
+
+    // Services open from home.
+    await tester.tap(find.text('হোম').last);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('সেবা'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await tester.pump();
     expect(find.text('মুদি দোকান'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
 
     // The central button offers all three ways to add something.
     await tester.tap(find.text('যোগ করুন').last);

@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_constants.dart';
 import '../../data/models/category.dart';
 import '../../data/models/product.dart';
-import '../../data/models/review.dart';
 import '../../data/models/seller.dart';
 import '../../data/repositories/interfaces/product_repository.dart';
 import '../../data/repositories/repository_providers.dart';
@@ -70,6 +69,12 @@ final activeProductsProvider = Provider<AsyncValue<List<Product>>>((ref) {
       .whenData((list) => list.where((p) => p.isActive).toList());
 });
 
+/// What the user can buy: active products of other sellers.
+final buyableProductsProvider = Provider<AsyncValue<List<Product>>>((ref) =>
+    ref.watch(activeProductsProvider).whenData((list) => list
+        .where((p) => p.sellerId != AppConstants.currentUserId)
+        .toList()));
+
 final productByIdProvider = Provider.family<Product?, String>((ref, id) {
   final list = ref.watch(productsControllerProvider).asData?.value;
   if (list == null) return null;
@@ -89,7 +94,7 @@ final myProductsProvider = Provider<List<Product>>((ref) {
 final nearbyProductsProvider = Provider<AsyncValue<List<Product>>>((ref) {
   final location = ref.watch(locationControllerProvider).location;
   final radius = ref.watch(distanceFilterProvider);
-  return ref.watch(activeProductsProvider).whenData((list) {
+  return ref.watch(buyableProductsProvider).whenData((list) {
     if (location == null || !location.hasCoordinates) return <Product>[];
     final withDistance = <(Product, double)>[];
     for (final p in list) {
@@ -108,6 +113,19 @@ final nearbyProductsProvider = Provider<AsyncValue<List<Product>>>((ref) {
 final categoriesProvider = FutureProvider<List<Category>>(
   (ref) => ref.watch(categoryRepositoryProvider).fetchCategories(),
 );
+
+/// Categories for shoppers: those with products first.
+final shopCategoriesProvider = Provider<AsyncValue<List<Category>>>((ref) {
+  final filled = {
+    for (final p in ref.watch(activeProductsProvider).asData?.value ??
+        const <Product>[])
+      p.categoryId,
+  };
+  return ref.watch(categoriesProvider).whenData((list) => [
+        ...list.where((c) => filled.contains(c.id)),
+        ...list.where((c) => !filled.contains(c.id)),
+      ]);
+});
 
 final categoryByIdProvider = Provider.family<Category?, String>((ref, id) {
   final list = ref.watch(categoriesProvider).asData?.value ?? const [];
@@ -128,7 +146,3 @@ final sellerByIdProvider = Provider.family<Seller?, String>((ref, id) {
   }
   return null;
 });
-
-final sellerReviewsProvider = FutureProvider.family<List<Review>, String>(
-  (ref, sellerId) => ref.watch(sellerRepositoryProvider).fetchReviews(sellerId),
-);

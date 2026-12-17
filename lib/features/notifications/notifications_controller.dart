@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/storage/local_storage.dart';
 import '../../data/models/app_notification.dart';
 import '../../data/repositories/interfaces/notification_repository.dart';
 import '../../data/repositories/repository_providers.dart';
+import '../authentication/auth_controller.dart';
 
 class NotificationsController extends AsyncNotifier<List<AppNotification>> {
   NotificationRepository get _repo => ref.read(notificationRepositoryProvider);
@@ -47,7 +49,29 @@ final notificationsControllerProvider =
     AsyncNotifierProvider<NotificationsController, List<AppNotification>>(
         NotificationsController.new);
 
+/// The notification switch in settings. Off hides the unread count; the list
+/// itself keeps everything.
+class NotificationsEnabled extends Notifier<bool> {
+  @override
+  bool build() => ref
+      .watch(localStorageProvider)
+      .getBool(LocalStorage.kNotificationsEnabled, fallback: true);
+
+  Future<void> set(bool on) async {
+    state = on;
+    await ref
+        .read(localStorageProvider)
+        .setBool(LocalStorage.kNotificationsEnabled, on);
+  }
+}
+
+final notificationsEnabledProvider =
+    NotifierProvider<NotificationsEnabled, bool>(NotificationsEnabled.new);
+
 final unreadNotificationCountProvider = Provider<int>((ref) {
+  if (!ref.watch(signedInProvider) || !ref.watch(notificationsEnabledProvider)) {
+    return 0;
+  }
   final list = ref.watch(notificationsControllerProvider).asData?.value ?? [];
   return list.where((n) => !n.isRead).length;
 });

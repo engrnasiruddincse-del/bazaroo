@@ -15,11 +15,14 @@ import '../../../core/widgets/app_image.dart';
 import '../../../core/widgets/category_visuals.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/feedback.dart';
+import '../../../core/widgets/quantity_stepper.dart';
 import '../../../core/widgets/segmented_tabs.dart';
 import '../../../data/models/location_info.dart';
 import '../../../data/models/product.dart';
 import '../../../data/models/spot.dart';
 import '../../authentication/auth_controller.dart';
+import '../../authentication/require_login.dart';
+import '../../cart/cart_controller.dart';
 import '../../location/location_controller.dart';
 import '../../maps/place_picker.dart';
 import '../../orders/orders_controller.dart';
@@ -39,18 +42,27 @@ Future<void> openDialer(BuildContext context, String name, String phone) async {
   }
 }
 
-Future<void> showReportSheet(BuildContext context, Product product) {
+/// Asks what is wrong with a product or person.
+Future<void> showReportSheet(
+  BuildContext context, {
+  required String title,
+  required String name,
+  List<String> reasons = AppConstants.reportReasons,
+}) {
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => _ReportSheet(product: product),
+    builder: (_) => _ReportSheet(title: title, name: name, reasons: reasons),
   );
 }
 
 class _ReportSheet extends StatefulWidget {
-  const _ReportSheet({required this.product});
-  final Product product;
+  const _ReportSheet(
+      {required this.title, required this.name, required this.reasons});
+  final String title;
+  final String name;
+  final List<String> reasons;
 
   @override
   State<_ReportSheet> createState() => _ReportSheetState();
@@ -89,9 +101,9 @@ class _ReportSheetState extends State<_ReportSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('পণ্যটি রিপোর্ট করুন',
+            Text(widget.title,
                 style: Theme.of(context).textTheme.titleLarge),
-            Text(widget.product.name,
+            Text(widget.name,
                 style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 8),
             RadioGroup<String>(
@@ -99,7 +111,7 @@ class _ReportSheetState extends State<_ReportSheet> {
               onChanged: (v) => setState(() => _reason = v),
               child: Column(
                 children: [
-                  for (final r in AppConstants.reportReasons)
+                  for (final r in widget.reasons)
                     RadioListTile<String>(
                       value: r,
                       title: Text(r),
@@ -130,19 +142,21 @@ class _ReportSheetState extends State<_ReportSheet> {
   }
 }
 
-/// Order placement sheet (cash on delivery, demo).
-Future<void> showCheckoutSheet(BuildContext context, Product product) {
+/// Order placement sheet (cash on delivery). All [lines] are one seller's.
+Future<void> showCheckoutSheet(
+    BuildContext context, WidgetRef ref, List<CartLine> lines) async {
+  if (!requireLogin(context, ref)) return;
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => _CheckoutSheet(product: product),
+    builder: (_) => _CheckoutSheet(lines: lines),
   );
 }
 
 class _CheckoutSheet extends ConsumerStatefulWidget {
-  const _CheckoutSheet({required this.product});
-  final Product product;
+  const _CheckoutSheet({required this.lines});
+  final List<CartLine> lines;
 
   @override
   ConsumerState<_CheckoutSheet> createState() => _CheckoutSheetState();
@@ -150,7 +164,7 @@ class _CheckoutSheet extends ConsumerStatefulWidget {
 
 class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
   final _form = GlobalKey<FormState>();
-  double _qty = 1;
+  late final _quantities = [for (final l in widget.lines) l.quantity];
   late final _address = TextEditingController(
       text: ref.read(authControllerProvider)?.address ?? '');
   final _note = TextEditingController();
@@ -164,6 +178,8 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
     super.dispose();
   }
 
+  Product get _first => widget.lines.first.product;
+
   /// Where the buyer showed the delivery should go.
   Spot? _spot;
 
@@ -173,7 +189,7 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
 
   /// Distance to the seller, only between two real points.
   double? get _km {
-    final p = widget.product;
+    final p = _first;
     if (!p.hasCoordinates || p.isApproximateLocation) return null;
     final area = _area;
     final to = _spot?.at ??
@@ -191,7 +207,7 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
         ref.read(locationControllerProvider).location?.district;
     return Pricing.deliveryFee(
         km: _km,
-        sameDistrict: district != null && district == widget.product.district);
+        sameDistrict: district != null && district == _first.district);
   }
 
   Future<void> _showOnMap() async {
@@ -213,13 +229,18 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
     setState(() => _placing = true);
     try {
       final order = await ref.read(ordersControllerProvider.notifier).placeOrder(
-            product: widget.product,
-            quantity: _qty,
+            lines: [
+              for (final (i, l) in widget.lines.indexed)
+                (product: l.product, quantity: _quantities[i]),
+            ],
             address: _pickup ? '' : _address.text.trim(),
             note: _note.text.trim(),
             deliveryFee: _fee,
             deliveryAt: _pickup ? null : _spot?.at,
           );
+      ref
+          .read(cartControllerProvider.notifier)
+          .remove(widget.lines.map((l) => l.product.id));
       if (!mounted) return;
       final router = GoRouter.of(context);
       final rootContext = Navigator.of(context, rootNavigator: true).context;
@@ -262,10 +283,11 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.product;
     final t = Theme.of(context).textTheme;
-    final max = p.quantity <= 0 ? 1.0 : p.quantity;
-    final subtotal = _qty * p.price;
+    final subtotal = [
+      for (final (i, l) in widget.lines.indexed)
+        _quantities[i] * l.product.price,
+    ].fold(0.0, (a, b) => a + b);
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
@@ -277,46 +299,14 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
             children: [
               Text('অর্ডার করুন', style: t.titleLarge),
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  AppImage(p.primaryImage,
-                      width: 64,
-                      height: 64,
-                      borderRadius: BorderRadius.circular(12),
-                      fallbackEmoji: emojiFor(p.categoryId)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(p.name,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: t.titleSmall),
-                        Text('${Bn.currency(p.price)} / ${p.unit}',
-                            style: t.bodyMedium?.copyWith(
-                                color: AppColors.primaryDark,
-                                fontWeight: FontWeight.w700)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(child: Text('পরিমাণ (${p.unit})', style: t.titleSmall)),
-                  _Stepper(
-                    value: _qty,
-                    min: 1,
-                    max: max,
-                    onChanged: (v) => setState(() => _qty = v),
-                  ),
-                ],
-              ),
-              Text('মজুদ আছে: ${Bn.number(p.quantity)} ${p.unit}',
-                  style: t.bodySmall),
-              const SizedBox(height: 14),
+              for (final (i, l) in widget.lines.indexed) ...[
+                _Line(
+                  product: l.product,
+                  quantity: _quantities[i],
+                  onChanged: (v) => setState(() => _quantities[i] = v),
+                ),
+                const SizedBox(height: 10),
+              ],
               SegmentedTabs(
                 labels: const ['হোম ডেলিভারি', 'নিজে নিয়ে আসব'],
                 index: _pickup ? 1 : 0,
@@ -324,7 +314,7 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
               ),
               const SizedBox(height: 12),
               if (_pickup)
-                Text('বিক্রেতার কাছ থেকে নিজে নিয়ে আসবেন: ${p.sellerName}',
+                Text('বিক্রেতার কাছ থেকে নিজে নিয়ে আসবেন: ${_first.sellerName}',
                     style: t.bodyMedium)
               else ...[
               TextFormField(
@@ -407,6 +397,58 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
   }
 }
 
+class _Line extends StatelessWidget {
+  const _Line(
+      {required this.product, required this.quantity, required this.onChanged});
+  final Product product;
+  final double quantity;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = product;
+    final t = Theme.of(context).textTheme;
+    return Column(
+      children: [
+        Row(
+          children: [
+            AppImage(p.primaryImage,
+                width: 56,
+                height: 56,
+                borderRadius: BorderRadius.circular(12),
+                fallbackEmoji: emojiFor(p.categoryId)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(p.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.titleSmall),
+                  Text('${Bn.currency(p.price)} / ${p.unit}',
+                      style: t.titleSmall
+                          ?.copyWith(color: AppColors.primaryDark)),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            Expanded(
+                child: Text('মজুদ আছে: ${Bn.number(p.quantity)} ${p.unit}',
+                    style: t.bodySmall)),
+            QuantityStepper(
+                value: quantity, max: p.quantity, onChanged: onChanged),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
 class _SumRow extends StatelessWidget {
   const _SumRow(this.label, this.value, {this.bold = false});
   final String label;
@@ -424,51 +466,6 @@ class _SumRow extends StatelessWidget {
         children: [
           Expanded(child: Text(label, style: style)),
           Text(value, style: style),
-        ],
-      ),
-    );
-  }
-}
-
-class _Stepper extends StatelessWidget {
-  const _Stepper({
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.onChanged,
-  });
-
-  final double value;
-  final double min;
-  final double max;
-  final ValueChanged<double> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(30),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-            tooltip: 'কমান',
-            onPressed: value > min ? () => onChanged(value - 1) : null,
-            icon: const Icon(Icons.remove_rounded),
-          ),
-          SizedBox(
-            width: 44,
-            child: Text(Bn.number(value),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium),
-          ),
-          IconButton(
-            tooltip: 'বাড়ান',
-            onPressed: value + 1 <= max ? () => onChanged(value + 1) : null,
-            icon: const Icon(Icons.add_rounded),
-          ),
         ],
       ),
     );

@@ -14,7 +14,7 @@ import '../../chat/widgets/chat_icon_button.dart';
 import '../services_controller.dart';
 import '../widgets/business_card.dart';
 
-/// The "সেবা" tab: every service type and local shop.
+/// Every service type and local shop.
 class ServicesScreen extends ConsumerStatefulWidget {
   const ServicesScreen({super.key});
 
