@@ -14,7 +14,7 @@ poultry and livestock keepers, home cooks, artisans, shopkeepers, and individual
 flutter pub get
 flutter run                      # on a connected Android device / emulator
 flutter test                     # 23 unit + widget tests
-flutter build apk --release      # shareable APK → build/app/outputs/flutter-apk/app-release.apk
+flutter build apk --release --target-platform android-arm,android-arm64      # shareable APK → build/app/outputs/flutter-apk/app-release.apk
 ```
 
 Requires Flutter 3.50+ (uses `package:material_ui`), JDK 17+, and the Android SDK (API 36).

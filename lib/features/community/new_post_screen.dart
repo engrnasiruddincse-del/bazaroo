@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/errors/app_failure.dart';
 import '../../core/services/image_picker_service.dart';
+import '../../core/utils/bn_format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_image.dart';
 import '../../core/widgets/common.dart';
@@ -103,6 +104,7 @@ class _NewPostScreenState extends ConsumerState<NewPostScreen> {
             minLines: 5,
             maxLines: 12,
             maxLength: 1000,
+            buildCounter: bnCounter,
             decoration: InputDecoration(
               hintText: switch (_type) {
                 PostType.need => 'কী লাগবে, কতটুকু এবং কোথায় লিখুন',

@@ -139,7 +139,7 @@ class SellerHome extends ConsumerWidget {
             ('👨‍👩‍👧', 'পরিবারের সাহায্য', '/helpers'),
             ('🌦️', 'আবহাওয়া', '/weather'),
             ('📊', 'বাজারদর', '/prices'),
-            ('🏪', 'দোকান বা সেবা যোগ', '/add-business'),
+            ('🏪', 'আমার দোকান ও সেবা', '/my-businesses'),
             ('💬', 'মেসেজ', '/chats'),
             ('☎️', 'সাহায্য', '/help'),
           ].indexed)

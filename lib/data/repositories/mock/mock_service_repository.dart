@@ -20,6 +20,9 @@ class MockServiceRepository implements ServiceRepository {
   List<Business> _mine() =>
       _read(LocalStorage.kMyBusinesses, Business.fromJson, () => []);
 
+  Future<void> _saveMine(List<Business> list) => _storage.setJson(
+      LocalStorage.kMyBusinesses, list.map((b) => b.toJson()).toList());
+
   List<Booking> _bookings() =>
       _read(LocalStorage.kBookings, Booking.fromJson, seedBookings);
 
@@ -39,11 +42,27 @@ class MockServiceRepository implements ServiceRepository {
   @override
   Future<Business> addBusiness(Business business) async {
     await Future.delayed(const Duration(milliseconds: 500));
-    await _storage.setJson(LocalStorage.kMyBusinesses,
-        [business, ..._mine()].map((b) => b.toJson()).toList());
+    await _saveMine([business, ..._mine()]);
     // One sample request, so the owner's side can be tried without a backend.
     await _saveBookings([demoIncomingBooking(business), ..._bookings()]);
     return business;
+  }
+
+  @override
+  Future<Business> updateBusiness(Business business) async {
+    await Future.delayed(const Duration(milliseconds: 350));
+    final list = _mine();
+    final i = list.indexWhere((b) => b.id == business.id);
+    if (i < 0) throw const AppFailure('শুধু নিজের ব্যবসা বদলানো যায়।');
+    list[i] = business;
+    await _saveMine(list);
+    return business;
+  }
+
+  @override
+  Future<void> deleteBusiness(String id) async {
+    await Future.delayed(const Duration(milliseconds: 350));
+    await _saveMine(_mine()..removeWhere((b) => b.id == id));
   }
 
   @override

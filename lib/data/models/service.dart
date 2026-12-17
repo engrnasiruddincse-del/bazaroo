@@ -75,6 +75,8 @@ class Business {
     this.isVerified = false,
     this.latitude,
     this.longitude,
+    this.photo = '',
+    this.isOpen = true,
   });
 
   final String id;
@@ -97,6 +99,13 @@ class Business {
   final bool isVerified;
   final double? latitude;
   final double? longitude;
+  final String photo;
+
+  /// Closed by the owner for now: customers do not see it.
+  final bool isOpen;
+
+  Business withOpen(bool open) =>
+      Business.fromJson({...toJson(), 'isOpen': open});
 
   bool get isShop => kind == BusinessKind.shop;
   String get locationLabel =>
@@ -124,6 +133,8 @@ class Business {
         'isVerified': isVerified,
         'latitude': latitude,
         'longitude': longitude,
+        'photo': photo,
+        'isOpen': isOpen,
       };
 
   factory Business.fromJson(Map<String, dynamic> j) => Business(
@@ -147,6 +158,8 @@ class Business {
         isVerified: j['isVerified'] as bool? ?? false,
         latitude: (j['latitude'] as num?)?.toDouble(),
         longitude: (j['longitude'] as num?)?.toDouble(),
+        photo: j['photo'] as String? ?? '',
+        isOpen: j['isOpen'] as bool? ?? true,
       );
 }
 
@@ -230,6 +243,7 @@ class Booking {
     this.note = '',
     this.rating,
     this.doneAt,
+    this.cancelReason = '',
   });
 
   final String id;
@@ -251,11 +265,17 @@ class Booking {
   /// Stars the customer gave once the work was done.
   final int? rating;
   final DateTime? doneAt;
+  final String cancelReason;
 
   double get subtotal => lines.fold(0, (s, l) => s + l.total);
   double get total => subtotal + deliveryFee;
 
-  Booking copyWith({BookingStatus? status, int? rating, DateTime? doneAt}) => Booking(
+  Booking copyWith(
+          {BookingStatus? status,
+          int? rating,
+          DateTime? doneAt,
+          String? cancelReason}) =>
+      Booking(
         id: id,
         businessId: businessId,
         businessName: businessName,
@@ -273,6 +293,7 @@ class Booking {
         note: note,
         rating: rating ?? this.rating,
         doneAt: doneAt ?? this.doneAt,
+        cancelReason: cancelReason ?? this.cancelReason,
       );
 
   Map<String, dynamic> toJson() => {
@@ -293,6 +314,7 @@ class Booking {
         'note': note,
         'rating': rating,
         'doneAt': doneAt?.toIso8601String(),
+        'cancelReason': cancelReason,
       };
 
   factory Booking.fromJson(Map<String, dynamic> j) => Booking(
@@ -320,5 +342,6 @@ class Booking {
         doneAt: j['doneAt'] == null
             ? null
             : DateTime.parse(j['doneAt'] as String),
+        cancelReason: j['cancelReason'] as String? ?? '',
       );
 }

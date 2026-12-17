@@ -113,7 +113,7 @@ Future<void> _showAddSheet(BuildContext context) {
               (Icons.sell_rounded, 'পণ্য বিক্রি করুন',
                   'ছবি তুলুন, মুখে বলুন বা লিখুন', '/add-product'),
               (Icons.storefront_rounded, 'সেবা বা দোকান যোগ করুন',
-                  'পার্লার, মেকানিক, মুদি দোকান, যেকোনো ব্যবসা', '/add-business'),
+                  'ঘরে তৈরি খাবার, ধান কাটা, মিস্ত্রি, যেকোনো কাজ', '/add-business'),
               (Icons.two_wheeler_rounded, 'রাইডার বা চালক হোন',
                   'পণ্য পৌঁছে দিয়ে বা গাড়ি চালিয়ে আয়', '/work'),
               (Icons.article_rounded, 'পোস্ট করুন',

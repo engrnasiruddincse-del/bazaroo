@@ -186,7 +186,7 @@ class JobsController extends AsyncNotifier<List<Job>> {
             // The seller carried it without a rider.
             order.status == OrderStatus.delivered &&
                 job.status == JobStatus.open)) {
-      await cancel(job);
+      await cancel(job, reason: order.cancelReason);
     }
   }
 

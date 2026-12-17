@@ -18,6 +18,7 @@ import '../products/widgets/product_card.dart';
 import '../services/services_controller.dart';
 import '../services/widgets/business_card.dart';
 import 'recent_searches_controller.dart';
+import 'shop_search.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key, this.initialQuery = ''});
@@ -31,6 +32,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   late final _controller = TextEditingController(text: widget.initialQuery);
   final _focus = FocusNode();
   late ProductFilter _filter = ProductFilter(query: widget.initialQuery);
+  /// Shows every shop that fits, not only the nearest few.
+  bool _allShops = false;
   bool _submitted = false;
 
   @override
@@ -87,6 +90,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           onChanged: (v) => setState(() {
             _filter = _filter.copyWith(query: v);
             _submitted = false;
+            _allShops = false;
           }),
           onSubmitted: _search,
           decoration: InputDecoration(
@@ -150,12 +154,21 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   .take(5)
                   .toList();
           final q = query.trim().toLowerCase();
+          final kinds =
+              ref.watch(serviceCategoriesProvider).asData?.value ?? const [];
           final services = q.isEmpty
               ? const <ServiceCategory>[]
-              : (ref.watch(serviceCategoriesProvider).asData?.value ?? const [])
-                  .where((c) => c.name.toLowerCase().contains(q))
+              : kinds
+                  .where((c) => matchesServiceCategory(c, q))
                   .take(4)
                   .toList();
+          final shops = searchShops(
+              ref.watch(sortedBusinessesProvider).asData?.value ?? const [],
+              kinds,
+              q,
+              filter: _filter,
+              from: location);
+          final found = results.length + shops.length;
           return CustomScrollView(
             slivers: [
               if (services.isNotEmpty)
@@ -178,6 +191,22 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       leading: const Icon(Icons.north_west_rounded, size: 18),
                       title: Text(s),
                       onTap: () => _search(s),
+                    ),
+                  const Divider(),
+                ]),
+              if (shops.isNotEmpty)
+                SliverList.list(children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Text('দোকান ও সেবায় পাওয়া গেছে',
+                        style: Theme.of(context).textTheme.titleMedium),
+                  ),
+                  for (final h in _allShops ? shops : shops.take(4))
+                    _ShopHitTile(h),
+                  if (shops.length > 4 && !_allShops)
+                    TextButton(
+                      onPressed: () => setState(() => _allShops = true),
+                      child: Text('আরও ${Bn.digits(shops.length - 4)}টি দেখুন'),
                     ),
                   const Divider(),
                 ]),
@@ -211,12 +240,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   child: Text(
                     query.isEmpty
                         ? '${Bn.digits(results.length)}টি পণ্য'
-                        : '"$query" এর জন্য ${Bn.digits(results.length)}টি ফলাফল',
+                        : '"$query" এর জন্য ${Bn.digits(found)}টি ফলাফল',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
               ),
-              if (results.isEmpty)
+              if (results.isEmpty && (shops.isNotEmpty || services.isNotEmpty))
+                const SliverToBoxAdapter(child: SizedBox(height: 24))
+              else if (results.isEmpty)
                 SliverFillRemaining(
                   hasScrollBody: false,
                   child: EmptyState(
@@ -246,6 +277,34 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+class _ShopHitTile extends ConsumerWidget {
+  const _ShopHitTile(this.hit);
+  final ShopHit hit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (business: b, :item) = hit;
+    final loc = ref.watch(locationControllerProvider).location;
+    final km = distanceToBusiness(loc, b);
+    final place = km == null
+        ? b.locationLabel
+        : Bn.distance(km, approximate: loc!.isApproximate);
+    return ListTile(
+      leading: BusinessPhoto(b, size: 46),
+      title: Text(item?.name ?? b.name),
+      subtitle: Text(
+        item == null
+            ? place
+            : '${Bn.currency(item.price)}${item.unit.isEmpty ? '' : ' / ${item.unit}'} • ${b.name} • $place',
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: () => context.push('/business/${b.id}'),
     );
   }
 }

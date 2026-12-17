@@ -18,6 +18,7 @@ class LocalStorage {
   static const kUserProfile = 'user_profile';
   static const kMyProducts = 'my_products';
   static const kOrders = 'orders';
+  static const kStock = 'stock_left';
   static const kRecentSearches = 'recent_searches';
   static const kSellDraft = 'sell_draft';
 

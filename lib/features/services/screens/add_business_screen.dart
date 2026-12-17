@@ -4,20 +4,36 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/errors/app_failure.dart';
+import '../../../core/services/image_picker_service.dart';
 import '../../../core/utils/bn_format.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/feedback.dart';
+import '../../../core/widgets/states.dart';
+import '../../../core/widgets/voice_input.dart';
+import '../../../data/models/location_info.dart';
 import '../../../data/models/service.dart';
 import '../../authentication/auth_controller.dart';
 import '../../location/location_controller.dart';
 import '../../location/widgets/location_picker_sheet.dart';
+import '../../sell/spoken_product.dart';
+import '../../sell/widgets/image_picker_grid.dart';
 import '../services_controller.dart';
 
 class _Line {
-  final name = TextEditingController();
-  final price = TextEditingController();
-  final unit = TextEditingController();
+  _Line([Offering? o])
+      : id = o?.id,
+        name = TextEditingController(text: o?.name),
+        price = TextEditingController(
+            text: o == null ? null : Bn.plain(o.price)),
+        unit = TextEditingController(text: o?.unit);
+
+  /// Null for a line that has not been saved yet.
+  final String? id;
+  final TextEditingController name, price, unit;
+
+  bool get isEmpty =>
+      name.text.trim().isEmpty && price.text.trim().isEmpty;
 
   void dispose() {
     name.dispose();
@@ -26,10 +42,32 @@ class _Line {
   }
 }
 
-/// Registers a service provider, parlour or shop.
+/// Changes one of the user's own businesses.
+class EditBusinessScreen extends ConsumerWidget {
+  const EditBusinessScreen({super.key, required this.businessId});
+  final String businessId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final b = ref
+        .watch(myBusinessesProvider)
+        .where((b) => b.id == businessId)
+        .firstOrNull;
+    if (b != null) return AddBusinessScreen(business: b);
+    return Scaffold(
+      appBar: AppBar(),
+      body: ref.watch(businessesControllerProvider).isLoading
+          ? const LoadingView()
+          : const EmptyState(emoji: '🏪', title: 'ব্যবসাটি পাওয়া যায়নি'),
+    );
+  }
+}
+
+/// Registers a service provider, parlour or shop, or changes [business].
 class AddBusinessScreen extends ConsumerStatefulWidget {
-  const AddBusinessScreen({super.key, this.categoryId});
+  const AddBusinessScreen({super.key, this.categoryId, this.business});
   final String? categoryId;
+  final Business? business;
 
   @override
   ConsumerState<AddBusinessScreen> createState() => _AddBusinessScreenState();
@@ -37,15 +75,28 @@ class AddBusinessScreen extends ConsumerStatefulWidget {
 
 class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
   final _form = GlobalKey<FormState>();
-  final _name = TextEditingController();
-  late final _phone =
-      TextEditingController(text: ref.read(authControllerProvider)?.phone);
-  final _about = TextEditingController();
-  final _hours = TextEditingController(text: 'সকাল ৯টা – রাত ৮টা');
-  final _fee = TextEditingController();
-  final _lines = [_Line()];
-  late String? _categoryId = widget.categoryId;
-  bool _homeService = true;
+  late final _old = widget.business;
+  late final _name = TextEditingController(text: _old?.name);
+  late final _phone = TextEditingController(
+      text: Bn.digits(
+          _old?.phone ?? ref.read(authControllerProvider)?.phone ?? ''));
+  late final _about = TextEditingController(text: _old?.about);
+  late final _hours =
+      TextEditingController(text: _old?.hours ?? 'সকাল ৯টা – রাত ৮টা');
+  late final _fee = TextEditingController(
+      text: (_old?.deliveryFee ?? 0) > 0 ? Bn.plain(_old!.deliveryFee) : '');
+  late final _lines = [
+    for (final o in _old?.offerings ?? const <Offering>[]) _Line(o),
+    if (_old == null || _old.offerings.isEmpty) _Line(),
+  ];
+  late String? _categoryId = _old?.categoryId ?? widget.categoryId;
+  late bool _homeService = _old?.homeService ?? true;
+  late List<String> _photos = [
+    if (_old != null && _old.photo.isNotEmpty) _old.photo,
+  ];
+
+  /// Chosen here; otherwise the saved place, or the app's place when new.
+  LocationInfo? _place;
   bool _saving = false;
 
   @override
@@ -61,49 +112,63 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
 
   Future<void> _save(ServiceCategory? cat) async {
     if (!_form.currentState!.validate() || cat == null) return;
-    final loc = ref.read(locationControllerProvider).location;
-    if (loc == null) {
+    final old = _old;
+    final loc = _place ??
+        (old == null ? ref.read(locationControllerProvider).location : null);
+    if (loc == null && old == null) {
       showAppSnack(context, 'আপনার ব্যবসার এলাকা নির্বাচন করুন',
           kind: SnackKind.error);
       return;
     }
     setState(() => _saving = true);
-    final id = 'my${DateTime.now().microsecondsSinceEpoch}';
-    final place = [loc.area, loc.union, loc.upazila]
+    final now = DateTime.now().microsecondsSinceEpoch;
+    final id = old?.id ?? 'my$now';
+    final area = [loc?.area, loc?.union, loc?.upazila]
         .firstWhere((s) => s != null && s.trim().isNotEmpty, orElse: () => '');
+    final business = Business(
+      id: id,
+      ownerId: AppConstants.currentUserId,
+      name: _name.text.trim(),
+      categoryId: cat.id,
+      kind: cat.kind,
+      phone: Validators.normalizePhone(_phone.text),
+      area: loc == null ? old!.area : area!,
+      district: loc == null ? old!.district : loc.district ?? '',
+      latitude: loc == null ? old!.latitude : loc.latitude,
+      longitude: loc == null ? old!.longitude : loc.longitude,
+      about: _about.text.trim(),
+      hours: _hours.text.trim(),
+      photo: _photos.firstOrNull ?? '',
+      homeService: _homeService,
+      deliveryFee: cat.kind == BusinessKind.shop && _homeService
+          ? Bn.parseNumber(_fee.text) ?? 0
+          : 0,
+      isOpen: old?.isOpen ?? true,
+      rating: old?.rating ?? 0,
+      reviewCount: old?.reviewCount ?? 0,
+      isVerified: old?.isVerified ?? false,
+      offerings: [
+        for (final (i, l) in _lines.indexed)
+          Offering(
+            id: l.id ?? '${id}_${now}_$i',
+            name: l.name.text.trim(),
+            price: Bn.parseNumber(l.price.text)!,
+            unit: l.unit.text.trim(),
+          ),
+      ],
+    );
+    final controller = ref.read(businessesControllerProvider.notifier);
     try {
-      final saved =
-          await ref.read(businessesControllerProvider.notifier).add(Business(
-                id: id,
-                ownerId: AppConstants.currentUserId,
-                name: _name.text.trim(),
-                categoryId: cat.id,
-                kind: cat.kind,
-                phone: Validators.normalizePhone(_phone.text),
-                area: place ?? '',
-                district: loc.district ?? '',
-                latitude: loc.latitude,
-                longitude: loc.longitude,
-                about: _about.text.trim(),
-                hours: _hours.text.trim(),
-                homeService: _homeService,
-                deliveryFee: cat.kind == BusinessKind.shop && _homeService
-                    ? Bn.parseNumber(_fee.text) ?? 0
-                    : 0,
-                offerings: [
-                  for (final (i, l) in _lines.indexed)
-                    Offering(
-                      id: '${id}_$i',
-                      name: l.name.text.trim(),
-                      price: Bn.parseNumber(l.price.text)!,
-                      unit: l.unit.text.trim(),
-                    ),
-                ],
-              ));
+      old == null ? await controller.add(business) : await controller.save(business);
       if (!mounted) return;
-      showAppSnack(context, 'আপনার ব্যবসা যোগ হয়েছে',
+      showAppSnack(context,
+          old == null ? 'আপনার ব্যবসা যোগ হয়েছে' : 'নতুন তথ্য রাখা হয়েছে',
           kind: SnackKind.success);
-      context.pushReplacement('/business/${saved.id}');
+      if (old != null && context.canPop()) {
+        context.pop();
+      } else {
+        context.pushReplacement('/business/$id');
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -111,18 +176,68 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
     }
   }
 
+  Future<void> _pickPhoto({required bool camera}) async {
+    try {
+      final path =
+          await ref.read(imagePickerServiceProvider).pickOne(camera: camera);
+      if (path != null && mounted) setState(() => _photos = [path]);
+    } catch (e) {
+      if (mounted) {
+        showAppSnack(context, ErrorMapper.toBangla(e), kind: SnackKind.error);
+      }
+    }
+  }
+
+  Future<void> _pickPlace() async {
+    final info = await showLocationPicker(context,
+        applyToApp: false, initial: _place, title: 'ব্যবসাটি কোথায়?');
+    if (info != null && mounted) setState(() => _place = info);
+  }
+
+  /// "মিনিকেট চাল প্রতি কেজি ৭৫ টাকা" fills one line of the price list.
+  Future<void> _sayLine(bool isShop) async {
+    final said = await showVoiceInput(context,
+        hint: isShop
+            ? 'যেমন: "মিনিকেট চাল প্রতি কেজি ৭৫ টাকা"'
+            : 'যেমন: "চুল কাটা ১০০ টাকা"');
+    if (said == null || said.isEmpty || !mounted) return;
+    final p = parseSpokenProduct(said);
+    setState(() {
+      var line = _lines.where((l) => l.isEmpty).firstOrNull;
+      if (line == null) _lines.add(line = _Line());
+      line.name.text = p.name;
+      if (p.price != null) line.price.text = Bn.plain(p.price!);
+      if (p.unit != null) line.unit.text = p.unit!;
+    });
+    if (p.price == null || p.name.isEmpty) {
+      showAppSnack(context,
+          p.name.isEmpty ? 'নাম বোঝা যায়নি, লিখে দিন' : 'দাম বোঝা যায়নি, লিখে দিন');
+    }
+  }
+
+  Widget _mic(TextEditingController c, {bool long = false}) =>
+      VoiceInputButton(
+        tooltip: 'বলে লিখুন',
+        dictation: long,
+        onText: (v) => long ? appendSpoken(c, v) : c.text = v,
+      );
+
   @override
   Widget build(BuildContext context) {
     final cats =
         ref.watch(serviceCategoriesProvider).asData?.value ?? const [];
     final cat = cats.where((c) => c.id == _categoryId).firstOrNull;
     final isShop = cat?.kind == BusinessKind.shop;
-    final loc = ref.watch(locationControllerProvider).location;
+    final appPlace = ref.watch(locationControllerProvider).location;
+    final placeLabel = _place?.shortLabel ??
+        (_old == null ? appPlace?.shortLabel : _old.locationLabel);
+    const bnDigits = [BnDigitsFormatter()];
     final t = Theme.of(context).textTheme;
     const gap = SizedBox(height: 12);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('সেবা বা দোকান যোগ করুন')),
+      appBar: AppBar(title: Text(
+              _old == null ? 'সেবা বা দোকান যোগ করুন' : 'দাম ও তথ্য বদলান')),
       body: Form(
         key: _form,
         child: SingleChildScrollView(
@@ -130,7 +245,19 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Text('ছবি (ঐচ্ছিক)', style: t.titleMedium),
+              const SizedBox(height: 8),
+              ImagePickerGrid(
+                images: _photos,
+                max: 1,
+                onAddCamera: () => _pickPhoto(camera: true),
+                onAddGallery: () => _pickPhoto(camera: false),
+                onRemove: (_) => setState(() => _photos = []),
+              ),
+              gap,
               DropdownButtonFormField<String>(
+                // Categories may arrive after the page opens.
+                key: ValueKey(cats.length),
                 initialValue: cat?.id,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'ব্যবসার ধরন'),
@@ -147,30 +274,33 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
               gap,
               TextFormField(
                 controller: _name,
-                decoration:
-                    const InputDecoration(labelText: 'ব্যবসা বা দোকানের নাম'),
+                decoration: InputDecoration(
+                    labelText: 'ব্যবসা বা দোকানের নাম',
+                    suffixIcon: _mic(_name)),
                 validator: (v) => Validators.required(v, 'নাম'),
               ),
               gap,
               TextFormField(
                 controller: _phone,
                 keyboardType: TextInputType.phone,
+                inputFormatters: bnDigits,
                 decoration: const InputDecoration(labelText: 'মোবাইল নম্বর'),
                 validator: Validators.phone,
               ),
               gap,
               OutlinedButton.icon(
-                onPressed: () => showLocationPicker(context),
+                onPressed: _pickPlace,
                 icon: const Icon(Icons.location_on_outlined),
-                label: Text(loc?.shortLabel ?? 'এলাকা নির্বাচন করুন',
+                label: Text(placeLabel ?? 'এলাকা নির্বাচন করুন',
                     overflow: TextOverflow.ellipsis),
               ),
               gap,
               TextFormField(
                 controller: _about,
                 maxLines: 3,
-                decoration: const InputDecoration(
-                    labelText: 'ব্যবসা সম্পর্কে লিখুন (ঐচ্ছিক)'),
+                decoration: InputDecoration(
+                    labelText: 'ব্যবসা সম্পর্কে লিখুন (ঐচ্ছিক)',
+                    suffixIcon: _mic(_about, long: true)),
               ),
               gap,
               TextFormField(
@@ -187,6 +317,7 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
               if (isShop && _homeService)
                 TextFormField(
                   controller: _fee,
+                  inputFormatters: bnDigits,
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
                       labelText: 'ডেলিভারি চার্জ (টাকা)', hintText: '০'),
@@ -198,9 +329,16 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
                 ),
               const SizedBox(height: 18),
               Text(isShop ? 'পণ্য ও দাম' : 'সেবা ও দাম', style: t.titleMedium),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => _sayLine(isShop),
+                icon: const Icon(Icons.mic_rounded),
+                label: const Text('নাম ও দাম বলে দিন'),
+              ),
               for (final l in _lines) ...[
                 const SizedBox(height: 10),
                 SurfaceCard(
+                  key: ObjectKey(l),
                   padding: const EdgeInsets.all(12),
                   child: Column(
                     children: [
@@ -233,6 +371,7 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
                           Expanded(
                             child: TextFormField(
                               controller: l.price,
+                              inputFormatters: bnDigits,
                               keyboardType: TextInputType.number,
                               decoration:
                                   const InputDecoration(labelText: 'দাম (টাকা)'),
@@ -244,8 +383,8 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
                           Expanded(
                             child: TextFormField(
                               controller: l.unit,
-                              decoration: const InputDecoration(
-                                  labelText: 'একক', hintText: 'কেজি, প্রতিটি'),
+                              decoration: InputDecoration(
+                                  labelText: 'একক', hintText: isShop ? 'কেজি, পিস' : 'জন, দিন, বিঘা'),
                             ),
                           ),
                         ],
@@ -261,7 +400,7 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
               ),
               const SizedBox(height: 8),
               AppButton(
-                label: 'ব্যবসা প্রকাশ করুন',
+                label: _old == null ? 'ব্যবসা প্রকাশ করুন' : 'রেখে দিন',
                 icon: Icons.storefront_rounded,
                 loading: _saving,
                 onPressed: () => _save(cat),

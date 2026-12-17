@@ -7,7 +7,7 @@ class AppConstants {
   static const taglineBn = 'আপনার পণ্য, সবার বাজার।';
   static const taglineEn = 'Buy Local. Sell Anywhere.';
   /// Same as `version` in pubspec.yaml; a test keeps the two equal.
-  static const appVersion = '1.9.0';
+  static const appVersion = '1.10.0';
 
   /// Where friends get the app.
   static const downloadLink =
@@ -30,7 +30,7 @@ class AppConstants {
   static const List<double?> distanceFilters = [1, 5, 10, 20, 50, null];
 
   static const popularSearches = [
-    'দেশি মুরগি', 'ইলিশ', 'আম', 'চিনিগুঁড়া চাল', 'খাঁটি মধু',
+    'দেশি মুরগি', 'ইলিশ', 'ধান কাটা', 'কেক', 'আম', 'চিনিগুঁড়া চাল', 'খাঁটি মধু',
     'গরুর দুধ', 'নকশিকাঁথা', 'টমেটো', 'জামদানি', 'ছাগল',
   ];
 

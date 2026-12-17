@@ -11,6 +11,7 @@ import '../../core/constants/commission.dart';
 import '../../core/services/map_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/bn_format.dart';
+import '../../core/widgets/reason_sheet.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/feedback.dart';
 import '../../core/widgets/states.dart';
@@ -539,7 +540,8 @@ class TripScreen extends ConsumerWidget {
               icon: Icons.cancel_outlined,
               outlined: true,
               onPressed: () async {
-                final reason = await _askReason(context);
+                final reason = await askCancelReason(context,
+                    reasons: _cancelReasons);
                 if (reason != null && context.mounted) {
                   await tryJob(
                       context,
@@ -554,32 +556,6 @@ class TripScreen extends ConsumerWidget {
       ),
     );
   }
-
-  Future<String?> _askReason(BuildContext context) =>
-      showModalBottomSheet<String>(
-        context: context,
-        useRootNavigator: true,
-        isScrollControlled: true,
-        builder: (ctx) => SafeArea(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('কেন বাতিল করছেন?',
-                    style: Theme.of(ctx).textTheme.titleLarge),
-                const SizedBox(height: 8),
-                for (final r in _cancelReasons)
-                  ListTile(
-                      title: Text(r), onTap: () => Navigator.pop(ctx, r)),
-                TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('বাতিল করব না')),
-                const SizedBox(height: 8),
-              ],
-            ),
-          ),
-        ),
-      );
 
   Future<void> _share(BuildContext context, Job job) async {
     final text = tripMessage(job);

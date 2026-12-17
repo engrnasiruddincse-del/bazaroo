@@ -247,10 +247,6 @@ class _NewProductScreenState extends ConsumerState<NewProductScreen> {
         limit: AppConstants.maxPhotos - _images.length));
   }
 
-  String _plain(double v) => Bn.digits(v % 1 == 0
-      ? v.toInt()
-      : v.toStringAsFixed(2).replaceFirst(RegExp(r'0$'), ''));
-
   Future<void> _listen() async {
     await _voice.stop();
     if (!mounted) return;
@@ -260,8 +256,8 @@ class _NewProductScreenState extends ConsumerState<NewProductScreen> {
     final p = parseSpokenProduct(said);
     if (p.unit != null) _unit = p.unit!;
     if (p.name.isNotEmpty) _name.text = p.name;
-    if (p.price != null) _price.text = _plain(p.price!);
-    if (p.quantity != null) _quantity.text = _plain(p.quantity!);
+    if (p.price != null) _price.text = Bn.plain(p.price!);
+    if (p.quantity != null) _quantity.text = Bn.plain(p.quantity!);
     _changed();
     _readBack(quiet: true);
   }
@@ -432,6 +428,7 @@ class _NewProductScreenState extends ConsumerState<NewProductScreen> {
               Expanded(
                 child: TextField(
                   controller: _quantity,
+                  inputFormatters: const [BnDigitsFormatter()],
                   keyboardType: numeric,
                   style: t.titleLarge,
                   decoration: const InputDecoration(labelText: 'কতটুকু আছে?'),
@@ -467,6 +464,7 @@ class _NewProductScreenState extends ConsumerState<NewProductScreen> {
           const SizedBox(height: 12),
           TextField(
             controller: _price,
+            inputFormatters: const [BnDigitsFormatter()],
             keyboardType: numeric,
             style: t.titleLarge,
             decoration: InputDecoration(
@@ -476,7 +474,7 @@ class _NewProductScreenState extends ConsumerState<NewProductScreen> {
             _PriceHintCard(
               hint: hint,
               unit: _unitName,
-              onUse: () => _price.text = _plain(hint.middle),
+              onUse: () => _price.text = Bn.plain(hint.middle),
             ),
           const SizedBox(height: 22),
           const _StepTitle(3, 'দেখে নিন', 'ভুল থাকলে এখানেই ঠিক করুন'),
@@ -618,6 +616,7 @@ class _NewProductScreenState extends ConsumerState<NewProductScreen> {
             ],
             TextField(
               controller: _phone,
+              inputFormatters: const [BnDigitsFormatter()],
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(
                 labelText: 'ক্রেতা যে নম্বরে কল করবেন',

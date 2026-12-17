@@ -1,4 +1,6 @@
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Bangla formatting helpers: digits, currency (৳), distance and dates.
 class Bn {
@@ -38,6 +40,11 @@ class Bn {
 
   static double? parseNumber(String input) =>
       double.tryParse(toLatinDigits(input.trim()).replaceAll(',', ''));
+
+  /// A number to put in a text box: Bangla digits, no commas.
+  static String plain(num v) => digits(v % 1 == 0
+      ? v.toInt()
+      : v.toStringAsFixed(2).replaceFirst(RegExp(r'0$'), ''));
 
   static final _money = NumberFormat('#,##,##0', 'en_US');
   static final _moneyDecimal = NumberFormat('#,##,##0.##', 'en_US');
@@ -113,3 +120,23 @@ class Bn {
     return date(d);
   }
 }
+
+/// Shows digits in Bangla as they are typed, whichever keyboard is used.
+class BnDigitsFormatter extends TextInputFormatter {
+  const BnDigitsFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+          TextEditingValue oldValue, TextEditingValue newValue) =>
+      newValue.copyWith(text: Bn.digits(newValue.text));
+}
+
+/// "১২/৬০০" under a text box that has a limit.
+Widget? bnCounter(BuildContext context,
+        {required int currentLength,
+        required int? maxLength,
+        required bool isFocused}) =>
+    maxLength == null
+        ? null
+        : Text('${Bn.digits(currentLength)}/${Bn.digits(maxLength)}',
+            style: Theme.of(context).textTheme.bodySmall);

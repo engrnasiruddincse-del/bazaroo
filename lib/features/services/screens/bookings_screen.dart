@@ -7,6 +7,7 @@ import '../../../core/constants/commission.dart';
 import '../../../core/errors/app_failure.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/bn_format.dart';
+import '../../../core/widgets/reason_sheet.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/states.dart';
@@ -95,17 +96,34 @@ class _BookingCard extends ConsumerWidget {
 
   Future<void> _set(
       BuildContext context, WidgetRef ref, BookingStatus status) async {
+    String? reason;
     if (status == BookingStatus.cancelled) {
-      final ok = await showConfirmDialog(context,
-          title: 'বাতিল করবেন?',
-          message: 'বাতিল করলে আর ফেরত আনা যাবে না।',
-          destructive: true);
-      if (!ok) return;
+      reason = await askCancelReason(
+        context,
+        note: asOwner
+            ? 'কারণটি গ্রাহক দেখবেন। বাতিল করলে আর ফেরানো যাবে না।'
+            : 'কারণটি ${booking.businessName} দেখবে। বাতিল করলে আর ফেরানো যাবে না।',
+        reasons: asOwner
+            ? [
+                booking.kind == BusinessKind.shop
+                    ? 'পণ্য শেষ হয়ে গেছে'
+                    : 'ওই সময়ে ব্যস্ত আছি',
+                'এত দূরে যেতে পারব না',
+                'গ্রাহক ফোন ধরছেন না',
+              ]
+            : const [
+                'ভুল করে দিয়েছি',
+                'সময় বা ঠিকানা ভুল হয়েছে',
+                'সাড়া পাচ্ছি না',
+                'এখন আর লাগবে না',
+              ],
+      );
+      if (reason == null) return;
     }
     try {
       await ref
           .read(bookingsControllerProvider.notifier)
-          .setStatus(booking, status);
+          .setStatus(booking, status, cancelReason: reason);
     } catch (e) {
       if (context.mounted) {
         showAppSnack(context, ErrorMapper.toBangla(e), kind: SnackKind.error);
@@ -147,6 +165,8 @@ class _BookingCard extends ConsumerWidget {
             Text('সময়: ${Bn.dateTime(b.scheduledAt!)}', style: t.bodySmall),
           Text('ঠিকানা: ${b.address}', style: t.bodySmall),
           if (b.note.isNotEmpty) Text('নোট: ${b.note}', style: t.bodySmall),
+          if (b.cancelReason.isNotEmpty)
+            Text('বাতিলের কারণ: ${b.cancelReason}', style: t.bodyMedium),
           if (asOwner && b.status.isOpen && next != null) ...[
             const SizedBox(height: 12),
             Wrap(

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/errors/app_failure.dart';
 import '../../core/utils/bn_format.dart';
 import '../../core/utils/distance_utils.dart';
 import '../../data/models/app_notification.dart';
@@ -36,6 +37,29 @@ class BusinessesController extends AsyncNotifier<List<Business>> {
     ref.invalidate(bookingsControllerProvider);
     return saved;
   }
+
+  Future<void> save(Business business) async {
+    final saved =
+        await ref.read(serviceRepositoryProvider).updateBusiness(business);
+    state = AsyncData([
+      for (final b in state.asData?.value ?? const <Business>[])
+        b.id == saved.id ? saved : b,
+    ]);
+  }
+
+  Future<void> delete(String id) async {
+    final waiting = (await ref.read(bookingsControllerProvider.future))
+        .any((b) => b.businessId == id && b.status.isOpen);
+    if (waiting) {
+      throw const AppFailure(
+          'গ্রাহকের কাজ বাকি আছে। আগে সেগুলো শেষ করুন বা ফিরিয়ে দিন।');
+    }
+    await ref.read(serviceRepositoryProvider).deleteBusiness(id);
+    state = AsyncData([
+      for (final b in state.asData?.value ?? const <Business>[])
+        if (b.id != id) b,
+    ]);
+  }
 }
 
 final businessesControllerProvider =
@@ -60,12 +84,17 @@ double? distanceToBusiness(LocationInfo? from, Business b) {
       from.latitude!, from.longitude!, b.latitude!, b.longitude!);
 }
 
-/// All businesses, nearest first; unknown distances go last.
+final myBusinessesProvider = Provider<List<Business>>((ref) =>
+    (ref.watch(businessesControllerProvider).asData?.value ?? const [])
+        .where((b) => b.ownerId == AppConstants.currentUserId)
+        .toList());
+
+/// Every open business, nearest first; unknown distances go last.
 final sortedBusinessesProvider = Provider<AsyncValue<List<Business>>>((ref) {
   final loc = ref.watch(locationControllerProvider).location;
   double d(Business b) => distanceToBusiness(loc, b) ?? double.infinity;
   return ref.watch(businessesControllerProvider).whenData(
-      (l) => [...l]..sort((a, b) {
+      (l) => l.where((b) => b.isOpen).toList()..sort((a, b) {
           final byDistance = d(a).compareTo(d(b));
           return byDistance != 0 ? byDistance : b.rating.compareTo(a.rating);
         }));
@@ -89,7 +118,8 @@ class BookingsController extends AsyncNotifier<List<Booking>> {
     return saved;
   }
 
-  Future<void> setStatus(Booking booking, BookingStatus status) async {
+  Future<void> setStatus(Booking booking, BookingStatus status,
+      {String? cancelReason}) async {
     if (status == BookingStatus.accepted &&
         booking.kind == BusinessKind.service &&
         booking.businessOwnerId == AppConstants.currentUserId) {
@@ -100,6 +130,7 @@ class BookingsController extends AsyncNotifier<List<Booking>> {
     }
     await _update(booking.copyWith(
         status: status,
+        cancelReason: cancelReason,
         doneAt: status == BookingStatus.done ? DateTime.now() : null));
     await _notify('${booking.businessName}: ${status.label(booking.kind)}',
         'বুকিংয়ের অবস্থা পরিবর্তন হয়েছে।');

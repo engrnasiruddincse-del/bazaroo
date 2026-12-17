@@ -48,7 +48,7 @@ class ImagePickerGrid extends StatelessWidget {
               for (var i = 0; i < images.length; i++) ...[
                 _Preview(
                   path: images[i],
-                  isCover: i == 0,
+                  isCover: i == 0 && max > 1,
                   onRemove: () => onRemove(i),
                 ),
                 const SizedBox(width: 10),
@@ -58,8 +58,10 @@ class ImagePickerGrid extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          'সর্বোচ্চ ${Bn.digits(max)}টি ছবি • প্রথম ছবিটি প্রচ্ছদ হিসেবে দেখাবে '
-          '(${Bn.digits(images.length)}/${Bn.digits(max)})',
+          max == 1
+              ? 'একটি ছবি দেওয়া যাবে'
+              : 'সর্বোচ্চ ${Bn.digits(max)}টি ছবি • প্রথম ছবিটি প্রচ্ছদ হিসেবে দেখাবে '
+                  '(${Bn.digits(images.length)}/${Bn.digits(max)})',
           style: Theme.of(context).textTheme.bodySmall,
         ),
       ],

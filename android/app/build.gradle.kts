@@ -38,6 +38,14 @@ android {
     }
 }
 
+// Phones are ARM. Plugins still bring x86_64 files, and with those inside an
+// x86_64 device would look for a Flutter engine that is not there.
+androidComponents {
+    onVariants(selector().withBuildType("release")) {
+        it.packaging.jniLibs.excludes.add("lib/x86_64/**")
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17

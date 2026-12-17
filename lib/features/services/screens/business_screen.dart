@@ -47,6 +47,48 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
     }
   }
 
+  Future<void> _setOpen(Business b, bool open) async {
+    try {
+      await ref
+          .read(businessesControllerProvider.notifier)
+          .save(b.withOpen(open));
+      if (!mounted) return;
+      showAppSnack(
+          context,
+          open
+              ? 'আবার খোলা হয়েছে, গ্রাহক দেখতে পাচ্ছেন'
+              : 'বন্ধ রাখা হয়েছে, গ্রাহক এখন দেখবেন না',
+          kind: SnackKind.success);
+    } catch (e) {
+      if (mounted) {
+        showAppSnack(context, ErrorMapper.toBangla(e), kind: SnackKind.error);
+      }
+    }
+  }
+
+  Future<void> _delete(Business b) async {
+    final ok = await showConfirmDialog(
+      context,
+      title: 'মুছে ফেলবেন?',
+      message: '"${b.name}" স্থায়ীভাবে মুছে যাবে। কিছু দিনের জন্য বন্ধ রাখতে চাইলে না মুছে "খোলা আছে" বন্ধ করুন।',
+      confirmLabel: 'মুছে ফেলুন',
+      destructive: true,
+      icon: Icons.delete_outline_rounded,
+    );
+    if (!ok || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(businessesControllerProvider.notifier).delete(b.id);
+      messenger.showSnackBar(SnackBar(content: Text('"${b.name}" মুছে ফেলা হয়েছে')));
+      if (!mounted) return;
+      context.canPop() ? context.pop() : context.go('/my-businesses');
+    } catch (e) {
+      if (mounted) {
+        showAppSnack(context, ErrorMapper.toBangla(e), kind: SnackKind.error);
+      }
+    }
+  }
+
   Future<void> _chat(Business b) async {
     if (!requireLogin(context, ref)) return;
     final conv = await ref.read(chatControllerProvider.notifier).start(
@@ -108,7 +150,7 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
               children: [
                 Row(
                   children: [
-                    ServiceEmoji(cat?.emoji ?? '🛠️', size: 68),
+                    BusinessPhoto(b, size: 76),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
@@ -127,6 +169,12 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
+                    if (!b.isOpen)
+                      const StatusChip(
+                        label: 'এখন বন্ধ',
+                        color: AppColors.error,
+                        icon: Icons.door_front_door_outlined,
+                      ),
                     StatusChip(
                       label: b.isVerified ? 'যাচাই করা' : 'এখনো যাচাই হয়নি',
                       color:
@@ -184,7 +232,7 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
               children: [
                 for (final (i, o) in b.offerings.indexed) ...[
                   if (i > 0) const Divider(height: 1),
-                  _offering(o, canOrder: !mine),
+                  _offering(o, canOrder: !mine && b.isOpen),
                 ],
               ],
             ),
@@ -195,6 +243,30 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
               onPressed: () => context.push('/bookings?tab=incoming'),
               icon: const Icon(Icons.event_note_rounded),
               label: const Text('গ্রাহকের অনুরোধ দেখুন'),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () => context.push('/edit-business/${b.id}'),
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('দাম ও তথ্য বদলান'),
+            ),
+            const SizedBox(height: 10),
+            SurfaceCard(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: SwitchListTile(
+                value: b.isOpen,
+                onChanged: (v) => _setOpen(b, v),
+                title: const Text('খোলা আছে'),
+                subtitle: Text(b.isOpen
+                    ? 'ছুটিতে গেলে বন্ধ করে রাখুন'
+                    : 'গ্রাহক এখন আপনাকে খুঁজে পাবেন না'),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: () => _delete(b),
+              style: TextButton.styleFrom(foregroundColor: AppColors.error),
+              icon: const Icon(Icons.delete_outline_rounded),
+              label: const Text('মুছে ফেলুন'),
             ),
           ],
         ],

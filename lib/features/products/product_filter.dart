@@ -1,3 +1,4 @@
+import '../../core/utils/bn_format.dart';
 import '../../data/models/category.dart';
 import '../../data/models/location_info.dart';
 import '../../data/models/product.dart';
@@ -71,7 +72,7 @@ class ProductFilter {
       ProductFilter(query: query, sort: sort, sellerId: sellerId);
 }
 
-String _norm(String s) => s.toLowerCase().trim();
+String _norm(String s) => Bn.normalize(s.toLowerCase()).trim();
 
 bool matchesQuery(Product p, String query, List<Category> categories) {
   final q = _norm(query);

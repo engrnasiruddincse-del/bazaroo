@@ -11,6 +11,7 @@ import '../../../core/widgets/states.dart';
 import '../../../core/widgets/voice_input.dart';
 import '../../../data/models/service.dart';
 import '../../chat/widgets/chat_icon_button.dart';
+import '../../search/shop_search.dart';
 import '../services_controller.dart';
 import '../widgets/business_card.dart';
 
@@ -121,7 +122,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
                   children: [
                     Text('আপনার সেবা বা দোকান যোগ করুন',
                         style: Theme.of(context).textTheme.titleSmall),
-                    Text('পার্লার, মেকানিক, মুদি দোকান, যেকোনো ব্যবসা',
+                    Text('ঘরে তৈরি খাবার, ধান কাটা, মিস্ত্রি, যেকোনো কাজ',
                         style: Theme.of(context).textTheme.bodySmall),
                   ],
                 ),
@@ -136,19 +137,10 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
 
   List<Widget> _results(
       List<ServiceCategory> cats, List<Business> all, String q) {
-    final matchedCats = cats
-        .where((c) =>
-            c.name.toLowerCase().contains(q) ||
-            c.group.toLowerCase().contains(q))
-        .toList();
-    final ids = matchedCats.map((c) => c.id).toSet();
-    final matched = all
-        .where((b) =>
-            ids.contains(b.categoryId) ||
-            b.name.toLowerCase().contains(q) ||
-            b.locationLabel.toLowerCase().contains(q) ||
-            b.offerings.any((o) => o.name.toLowerCase().contains(q)))
-        .toList();
+    final matchedCats =
+        cats.where((c) => matchesServiceCategory(c, q)).toList();
+    final matched =
+        {for (final h in searchShops(all, cats, q)) h.business}.toList();
     return [
       const SizedBox(height: 16),
       if (matchedCats.isNotEmpty) _CategoryGrid(matchedCats),

@@ -13,6 +13,7 @@ import '../../core/utils/validators.dart';
 import '../../core/widgets/category_visuals.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/feedback.dart';
+import '../../core/widgets/voice_input.dart';
 import '../../data/models/product.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../location/location_controller.dart';
@@ -81,9 +82,8 @@ class _EditProductScreenState extends ConsumerState<EditProductScreen> {
     _editing = p;
     _name.text = p.name;
     _description.text = p.description;
-    _price.text = p.price % 1 == 0 ? p.price.toInt().toString() : '${p.price}';
-    _quantity.text =
-        p.quantity % 1 == 0 ? p.quantity.toInt().toString() : '${p.quantity}';
+    _price.text = Bn.plain(p.price);
+    _quantity.text = Bn.plain(p.quantity);
     _categoryId = p.categoryId;
     _subcategory = p.subcategory;
     if (AppConstants.units.contains(p.unit)) {
@@ -234,6 +234,11 @@ class _EditProductScreenState extends ConsumerState<EditProductScreen> {
           description: _description.text.trim(),
           price: Bn.parseNumber(_price.text),
           quantity: Bn.parseNumber(_quantity.text),
+          // It ran out by itself; new stock puts it back on sale.
+          status: editing.status == ProductStatus.soldOut &&
+                  editing.quantity <= 0
+              ? ProductStatus.active
+              : null,
           unit: unit,
           categoryId: _categoryId,
           subcategory: _subcategory,
@@ -307,9 +312,13 @@ class _EditProductScreenState extends ConsumerState<EditProductScreen> {
                         TextFormField(
                           controller: _name,
                           textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             labelText: 'পণ্যের নাম *',
                             hintText: 'যেমন: দেশি টমেটো',
+                            suffixIcon: VoiceInputButton(
+                              tooltip: 'বলে লিখুন',
+                              onText: (v) => _name.text = v,
+                            ),
                           ),
                           validator: (v) => Validators.required(v, 'পণ্যের নাম'),
                         ),
@@ -360,7 +369,13 @@ class _EditProductScreenState extends ConsumerState<EditProductScreen> {
                           controller: _description,
                           maxLines: 4,
                           maxLength: 600,
-                          decoration: const InputDecoration(
+                          buildCounter: bnCounter,
+                          decoration: InputDecoration(
+                            suffixIcon: VoiceInputButton(
+                              tooltip: 'বলে লিখুন',
+                              dictation: true,
+                              onText: (v) => appendSpoken(_description, v),
+                            ),
                             labelText: 'পণ্যের বিবরণ',
                             hintText: 'পণ্যের মান, জাত, কোথায় উৎপাদিত, ডেলিভারি ইত্যাদি লিখুন',
                             alignLabelWithHint: true,
@@ -386,6 +401,7 @@ class _EditProductScreenState extends ConsumerState<EditProductScreen> {
                                 inputFormatters: [
                                   FilteringTextInputFormatter.allow(
                                       RegExp(r'[0-9০-৯.]')),
+                                  const BnDigitsFormatter(),
                                 ],
                                 decoration: const InputDecoration(
                                   labelText: 'মূল্য *',
@@ -404,6 +420,7 @@ class _EditProductScreenState extends ConsumerState<EditProductScreen> {
                                 inputFormatters: [
                                   FilteringTextInputFormatter.allow(
                                       RegExp(r'[0-9০-৯.]')),
+                                  const BnDigitsFormatter(),
                                 ],
                                 decoration: const InputDecoration(
                                     labelText: 'পরিমাণ (মজুদ) *'),
@@ -582,6 +599,7 @@ class _EditProductScreenState extends ConsumerState<EditProductScreen> {
                     title: 'যোগাযোগ',
                     child: TextFormField(
                       controller: _phone,
+                      inputFormatters: const [BnDigitsFormatter()],
                       keyboardType: TextInputType.phone,
                       decoration: const InputDecoration(
                         labelText: 'যোগাযোগ নম্বর *',

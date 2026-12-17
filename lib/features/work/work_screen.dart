@@ -389,6 +389,7 @@ class _CodeDialogState extends State<_CodeDialog> {
               controller: _code,
               autofocus: true,
               maxLength: 4,
+              buildCounter: bnCounter,
               textAlign: TextAlign.center,
               keyboardType: TextInputType.number,
               style: Theme.of(context).textTheme.headlineSmall,

@@ -33,8 +33,59 @@ class MockProductRepository implements ProductRepository {
   @override
   Future<List<Product>> fetchProducts() async {
     await _latency();
-    final others = mockProducts.where((p) => p.sellerId != _me);
-    return [..._loadMine(), ...others];
+    return [..._loadMine(), ..._others()];
+  }
+
+  /// Other sellers' demo products, with what is left of them on this phone.
+  List<Product> _others() {
+    final left = _storage.getJson(LocalStorage.kStock);
+    return [
+      for (final p in mockProducts)
+        if (p.sellerId != _me)
+          if (left is Map && left[p.id] is num)
+            _withStock(p, (left[p.id] as num).toDouble())
+          else
+            p,
+    ];
+  }
+
+  /// Nothing left means sold out; goods that come back go on sale again,
+  /// unless the seller took the product down.
+  Product _withStock(Product p, double quantity) {
+    final left = quantity <= 0 ? 0.0 : (quantity * 1000).round() / 1000;
+    return p.copyWith(
+      quantity: left,
+      status: left == 0 && p.status == ProductStatus.active
+          ? ProductStatus.soldOut
+          : left > 0 &&
+                  p.quantity <= 0 &&
+                  p.status == ProductStatus.soldOut
+              ? ProductStatus.active
+              : p.status,
+    );
+  }
+
+  @override
+  Future<List<Product>> changeStock(Map<String, double> change) async {
+    final mine = _loadMine();
+    final others = _others();
+    final changed = <Product>[];
+    for (final list in [mine, others]) {
+      for (final (i, p) in list.indexed) {
+        final by = change[p.id];
+        if (by == null) continue;
+        list[i] = _withStock(p, p.quantity + by);
+        changed.add(list[i]);
+      }
+    }
+    await _saveMine(mine);
+    final left = _storage.getJson(LocalStorage.kStock);
+    await _storage.setJson(LocalStorage.kStock, {
+      if (left is Map) ...left,
+      for (final p in changed)
+        if (p.sellerId != _me) p.id: p.quantity,
+    });
+    return changed;
   }
 
   @override

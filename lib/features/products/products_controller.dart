@@ -52,6 +52,19 @@ class ProductsController extends AsyncNotifier<List<Product>> {
     await save(p.copyWith(status: status));
   }
 
+  Future<void> changeStock(Map<String, double> change) async {
+    final changed = {
+      for (final p in await _repo.changeStock(change)) p.id: p,
+    };
+    state = AsyncData([
+      for (final p in _current)
+        if (changed[p.id] case final c?)
+          p.copyWith(quantity: c.quantity, status: c.status)
+        else
+          p,
+    ]);
+  }
+
   Future<void> delete(String id) async {
     await _repo.deleteProduct(id);
     state = AsyncData(_current.where((p) => p.id != id).toList());

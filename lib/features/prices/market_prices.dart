@@ -74,7 +74,7 @@ List<MarketPrice> buildMarketPrices(
               matches(p.name, words))
             PriceQuote(p.sellerName, p.name, p.price, '/product/${p.id}'),
         for (final b in businesses)
-          if (_foodShops.contains(b.categoryId))
+          if (b.isOpen && _foodShops.contains(b.categoryId))
             for (final o in b.offerings)
               if (o.unit == unit && matches(o.name, words))
                 PriceQuote(b.name, o.name, o.price, '/business/${b.id}'),

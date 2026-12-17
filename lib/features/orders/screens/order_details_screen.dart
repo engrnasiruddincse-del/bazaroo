@@ -6,6 +6,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/errors/app_failure.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/bn_format.dart';
+import '../../../core/widgets/reason_sheet.dart';
 import '../../../core/widgets/app_image.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/feedback.dart';
@@ -34,22 +35,34 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen> {
   bool _busy = false;
 
   Future<void> _cancel(Order o) async {
-    final ok = await showConfirmDialog(
+    final asSeller = o.sellerId == AppConstants.currentUserId;
+    final reason = await askCancelReason(
       context,
-      title: 'অর্ডার বাতিল করবেন?',
-      message:
-          'অর্ডার ${Bn.digits(o.code)} বাতিল করা হলে আর ফিরিয়ে আনা যাবে না।',
-      confirmLabel: 'হ্যাঁ, বাতিল করুন',
-      cancelLabel: 'না, রাখুন',
-      destructive: true,
-      icon: Icons.cancel_outlined,
+      title: 'অর্ডার কেন বাতিল করছেন?',
+      note: asSeller
+          ? 'কারণটি ক্রেতা দেখবেন। বাতিল করলে আর ফেরানো যাবে না।'
+          : 'কারণটি বিক্রেতা দেখবেন। বাতিল করলে আর ফেরানো যাবে না।',
+      reasons: asSeller
+          ? const [
+              outOfStockReason,
+              'ক্রেতা ফোন ধরছেন না',
+              'এত দূরে পাঠাতে পারব না',
+              'দাম বদলে গেছে',
+            ]
+          : const [
+              'ভুল করে অর্ডার দিয়েছি',
+              'ঠিকানা বা পরিমাণ ভুল হয়েছে',
+              'অন্য জায়গা থেকে কিনেছি',
+              'বিক্রেতা সাড়া দিচ্ছেন না',
+              'এখন আর লাগবে না',
+            ],
     );
-    if (!ok) return;
+    if (reason == null || !mounted) return;
     setState(() => _busy = true);
     try {
       await ref
           .read(ordersControllerProvider.notifier)
-          .updateStatus(o.id, OrderStatus.cancelled);
+          .updateStatus(o.id, OrderStatus.cancelled, cancelReason: reason);
       if (mounted) {
         showAppSnack(context, 'অর্ডার বাতিল হয়েছে');
       }
@@ -167,7 +180,14 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen> {
                 Text('অর্ডারের অবস্থা', style: t.titleMedium),
                 const SizedBox(height: 12),
                 if (order.status == OrderStatus.cancelled)
-                  _History(order: order)
+                  ...[
+                    _History(order: order),
+                    if (order.cancelReason.isNotEmpty)
+                      Text(
+                        '${order.cancelledBy == order.sellerId ? 'বিক্রেতা' : 'ক্রেতা'} বাতিল করেছেন। কারণ: ${order.cancelReason}',
+                        style: t.bodyLarge,
+                      ),
+                  ]
                 else
                   OrderSteps(status: order.status, asSeller: asSeller),
                 if (asSeller) ...[

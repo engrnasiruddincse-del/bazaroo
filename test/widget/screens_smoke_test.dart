@@ -24,6 +24,7 @@ const routes = [
   '/order/o1001', '/order/o2001', '/chats', '/chat/c1', '/notifications',
   '/cart', '/settings', '/help', '/terms', '/privacy', '/delete-account', '/change-password', '/community', '/post/w1', '/new-post', '/services',
   '/services/mudi', '/services/wood', '/business/b1', '/business/b6',
+  '/my-businesses', '/edit-business/my1', '/business/my1', '/services/harvest', '/search?q=আলু', '/search?q=ধান কাটার লোক', '/business/b24',
   '/add-business', '/add-business?category=mudi', '/bookings',
   '/bookings?tab=incoming', '/edit-profile', '/location-permission',
   '/register', '/forgot-password', '/otp?phone=01811111111&purpose=register',
@@ -46,6 +47,8 @@ void main() {
           LocalStorage.kSelectedLocation:
               '{"source":"gps","latitude":23.806,"longitude":90.368,"area":"মিরপুর","district":"ঢাকা","division":"ঢাকা"}',
           LocalStorage.kFavorites: ['p12', 'p7'],
+          LocalStorage.kMyBusinesses:
+              '[{"id":"my1","ownerId":"u_me","name":"আমার মিষ্টি ও পিঠার দোকান","categoryId":"homecake","kind":"shop","phone":"01700000000","area":"মিরপুর","district":"ঢাকা","isOpen":false,"offerings":[{"id":"o1","name":"রসমালাই","price":450,"unit":"কেজি"}]}]',
         });
         FlutterSecureStorage.setMockInitialValues({});
         final sp = await SharedPreferences.getInstance();

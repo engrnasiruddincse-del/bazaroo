@@ -29,6 +29,7 @@ class MyProductTile extends ConsumerWidget {
           context.push('/edit-product/${product.id}');
         case _Action.toggle:
           final pause = product.status == ProductStatus.active;
+          if (!pause && product.quantity <= 0) return _restock(context);
           await ctrl.setStatus(
             product.id,
             pause ? ProductStatus.paused : ProductStatus.active,
@@ -68,6 +69,12 @@ class MyProductTile extends ConsumerWidget {
     }
   }
 
+  /// Back on sale needs a new amount, or nobody could order it.
+  void _restock(BuildContext context) {
+    showAppSnack(context, 'এখন কতটুকু আছে লিখে দিন');
+    context.push('/edit-product/${product.id}');
+  }
+
   /// One tap, no question asked; the message offers to undo it.
   Future<void> _setSold(
     BuildContext context,
@@ -75,6 +82,7 @@ class MyProductTile extends ConsumerWidget {
     required bool sold,
   }) async {
     final ctrl = ref.read(productsControllerProvider.notifier);
+    if (!sold && product.quantity <= 0) return _restock(context);
     final before = product.status;
     final messenger = ScaffoldMessenger.of(context);
     try {

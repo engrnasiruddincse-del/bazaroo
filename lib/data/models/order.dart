@@ -149,6 +149,9 @@ class Order {
     this.byCourier = false,
     this.vehicleId,
     this.courierSlip = '',
+    this.stockTaken = false,
+    this.cancelReason = '',
+    this.cancelledBy = '',
   });
 
   final String id;
@@ -190,6 +193,14 @@ class Order {
   /// Courier company and slip number, once handed over.
   final String courierSlip;
 
+  /// The goods left the seller's stock when this was ordered, so they go back
+  /// if it is cancelled.
+  final bool stockTaken;
+
+  /// Why it was cancelled, and the id of who did it.
+  final String cancelReason;
+  final String cancelledBy;
+
   List<OrderItem> get items => [
         OrderItem(
           productId: productId,
@@ -217,6 +228,8 @@ class Order {
     int? rating,
     String? review,
     String? courierSlip,
+    String? cancelReason,
+    String? cancelledBy,
   }) =>
       Order(
         id: id,
@@ -245,6 +258,9 @@ class Order {
         byCourier: byCourier,
         vehicleId: vehicleId,
         courierSlip: courierSlip ?? this.courierSlip,
+        stockTaken: stockTaken,
+        cancelReason: cancelReason ?? this.cancelReason,
+        cancelledBy: cancelledBy ?? this.cancelledBy,
       );
 
   Map<String, dynamic> toJson() => {
@@ -274,6 +290,9 @@ class Order {
         'byCourier': byCourier,
         'vehicleId': vehicleId,
         'courierSlip': courierSlip,
+        'stockTaken': stockTaken,
+        'cancelReason': cancelReason,
+        'cancelledBy': cancelledBy,
       };
 
   factory Order.fromJson(Map<String, dynamic> j) => Order(
@@ -307,5 +326,8 @@ class Order {
         byCourier: j['byCourier'] as bool? ?? false,
         vehicleId: j['vehicleId'] as String?,
         courierSlip: j['courierSlip'] as String? ?? '',
+        stockTaken: j['stockTaken'] as bool? ?? false,
+        cancelReason: j['cancelReason'] as String? ?? '',
+        cancelledBy: j['cancelledBy'] as String? ?? '',
       );
 }

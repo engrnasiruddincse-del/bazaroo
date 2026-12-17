@@ -43,6 +43,7 @@ import '../../features/seller_dashboard/seller_dashboard_screen.dart';
 import '../../features/seller_mode/family_helpers.dart';
 import '../../features/seller_mode/nearby_buyers_screen.dart';
 import '../../features/services/screens/add_business_screen.dart';
+import '../../features/services/screens/my_businesses_screen.dart';
 import '../../features/services/screens/bookings_screen.dart';
 import '../../features/services/screens/business_screen.dart';
 import '../../features/services/screens/services_screen.dart';
@@ -215,6 +216,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/business/:id',
         builder: (_, s) => BusinessScreen(businessId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/my-businesses',
+        builder: (_, _) => const MyBusinessesScreen(),
+      ),
+      GoRoute(
+        path: '/edit-business/:id',
+        builder: (_, s) =>
+            EditBusinessScreen(businessId: s.pathParameters['id']!),
       ),
       GoRoute(
         path: '/add-business',

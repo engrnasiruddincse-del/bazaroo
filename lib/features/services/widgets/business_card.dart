@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/bn_format.dart';
+import '../../../core/widgets/app_image.dart';
 import '../../../core/widgets/common.dart';
 import '../../../data/models/service.dart';
 import '../../location/location_controller.dart';
@@ -28,6 +29,27 @@ class ServiceEmoji extends StatelessWidget {
             textScaler: TextScaler.noScaling,
             style: TextStyle(fontSize: size * 0.48)),
       );
+}
+
+/// The owner's photo, or the emoji of what they do.
+class BusinessPhoto extends ConsumerWidget {
+  const BusinessPhoto(this.business, {super.key, this.size = 56});
+  final Business business;
+  final double size;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final emoji =
+        ref.watch(serviceCategoryByIdProvider(business.categoryId))?.emoji ??
+            '🛠️';
+    return business.photo.isEmpty
+        ? ServiceEmoji(emoji, size: size)
+        : AppImage(business.photo,
+            width: size,
+            height: size,
+            borderRadius: BorderRadius.circular(Radii.lg),
+            fallbackEmoji: emoji);
+  }
 }
 
 /// "★ ৪.৭ (১৩২) • ১.২ কিলোমিটার দূরে"
@@ -85,7 +107,7 @@ class BusinessCard extends ConsumerWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ServiceEmoji(cat?.emoji ?? '🛠️'),
+          BusinessPhoto(b),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -114,6 +136,9 @@ class BusinessCard extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                   style: t.bodySmall,
                 ),
+                if (!b.isOpen)
+                  Text('এখন বন্ধ, গ্রাহক দেখছেন না',
+                      style: t.bodySmall?.copyWith(color: AppColors.error)),
                 const SizedBox(height: 2),
                 BusinessMeta(b),
                 if (price != null) ...[
