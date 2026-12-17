@@ -206,6 +206,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   .asNameMap()[s.uri.queryParameters['type']] ??
               PostType.general,
           pickPhoto: s.uri.queryParameters['photo'] == '1',
+          text: s.uri.queryParameters['text'] ?? '',
         ),
       ),
       GoRoute(

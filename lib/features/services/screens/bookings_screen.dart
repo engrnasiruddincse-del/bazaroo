@@ -153,13 +153,16 @@ class _BookingCard extends ConsumerWidget {
           if (asOwner) Text(b.businessName, style: t.bodySmall),
           const SizedBox(height: 8),
           for (final l in b.lines)
-            Text('${l.name} × ${Bn.digits(l.quantity)}'),
+            Text('${l.name} × ${l.amount}'),
           const SizedBox(height: 4),
           Text('মোট ${Bn.currency(b.total)} • নগদ',
               style: t.titleSmall?.copyWith(color: AppColors.primaryDark)),
           if (asOwner && b.kind == BusinessKind.service)
             Text(
                 'আপনি পাবেন ${Bn.currency(PaidWork.service.earningsOn(b.total))} • বাজারু ${Bn.currency(PaidWork.service.commissionOn(b.total))}',
+                style: t.bodyMedium),
+          if (b.needsMeals)
+            Text(asOwner ? 'খাবার গ্রাহক দেবেন' : 'কাজের লোকের খাবার আপনি দেবেন',
                 style: t.bodyMedium),
           if (b.scheduledAt != null)
             Text('সময়: ${Bn.dateTime(b.scheduledAt!)}', style: t.bodySmall),

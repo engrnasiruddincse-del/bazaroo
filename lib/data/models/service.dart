@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/utils/bn_format.dart';
+
 /// `service` is booked for a date and time; `shop` is ordered from with a cart.
 enum BusinessKind { service, shop }
 
@@ -12,6 +14,9 @@ class ServiceCategory {
     required this.emoji,
     required this.group,
     this.kind = BusinessKind.service,
+    this.byDay = false,
+    this.toOrder = false,
+    this.examples = const [],
   });
 
   final String id;
@@ -20,12 +25,28 @@ class ServiceCategory {
   final String group;
   final BusinessKind kind;
 
+  /// Workers hired by the head and the day, such as a harvest team.
+  final bool byDay;
+
+  /// Made after it is ordered, so the customer says which day it is for.
+  final bool toOrder;
+
+  /// What people in this line usually offer: name and unit. The owner only
+  /// has to add a price.
+  final List<(String, String)> examples;
+
   factory ServiceCategory.fromJson(Map<String, dynamic> j) => ServiceCategory(
         id: j['id'] as String,
         name: j['name'] as String,
         emoji: j['emoji'] as String? ?? '🛠️',
         group: j['group'] as String? ?? 'অন্যান্য',
         kind: j['kind'] == 'shop' ? BusinessKind.shop : BusinessKind.service,
+        byDay: j['byDay'] as bool? ?? false,
+        toOrder: j['toOrder'] as bool? ?? false,
+        examples: [
+          for (final e in j['examples'] as List? ?? const [])
+            ((e as Map)['name'] as String, e['unit'] as String? ?? ''),
+        ],
       );
 }
 
@@ -42,6 +63,10 @@ class Offering {
   final String name;
   final double price;
   final String unit;
+
+  /// Priced for one worker for one day.
+  bool get perWorker => unit == workerUnit;
+  static const workerUnit = 'জন';
 
   Map<String, dynamic> toJson() =>
       {'id': id, 'name': name, 'price': price, 'unit': unit};
@@ -77,6 +102,9 @@ class Business {
     this.longitude,
     this.photo = '',
     this.isOpen = true,
+    this.teamSize = 0,
+    this.needsMeals = false,
+    this.leadDays = 0,
   });
 
   final String id;
@@ -103,6 +131,15 @@ class Business {
 
   /// Closed by the owner for now: customers do not see it.
   final bool isOpen;
+
+  /// Workers who can come together; 0 when not said.
+  final int teamSize;
+
+  /// The customer feeds the workers.
+  final bool needsMeals;
+
+  /// Days needed to make an order.
+  final int leadDays;
 
   Business withOpen(bool open) =>
       Business.fromJson({...toJson(), 'isOpen': open});
@@ -135,6 +172,9 @@ class Business {
         'longitude': longitude,
         'photo': photo,
         'isOpen': isOpen,
+        'teamSize': teamSize,
+        'needsMeals': needsMeals,
+        'leadDays': leadDays,
       };
 
   factory Business.fromJson(Map<String, dynamic> j) => Business(
@@ -160,6 +200,9 @@ class Business {
         longitude: (j['longitude'] as num?)?.toDouble(),
         photo: j['photo'] as String? ?? '',
         isOpen: j['isOpen'] as bool? ?? true,
+        teamSize: j['teamSize'] as int? ?? 0,
+        needsMeals: j['needsMeals'] as bool? ?? false,
+        leadDays: j['leadDays'] as int? ?? 0,
       );
 }
 
@@ -203,6 +246,7 @@ class BookingLine {
     required this.price,
     required this.quantity,
     this.unit = '',
+    this.days = 1,
   });
 
   final String name;
@@ -210,16 +254,32 @@ class BookingLine {
   final int quantity;
   final String unit;
 
-  double get total => price * quantity;
+  /// How many days the workers come; 1 for everything else.
+  final int days;
+
+  double get total => price * quantity * days;
+
+  /// "৫ জন × ৩ দিন"
+  String get amount => [
+        '${Bn.digits(quantity)}${unit == Offering.workerUnit ? ' $unit' : ''}',
+        if (days > 1) '${Bn.digits(days)} দিন',
+      ].join(' × ');
 
   Map<String, dynamic> toJson() =>
-      {'name': name, 'price': price, 'quantity': quantity, 'unit': unit};
+      {
+        'name': name,
+        'price': price,
+        'quantity': quantity,
+        'unit': unit,
+        'days': days,
+      };
 
   factory BookingLine.fromJson(Map<String, dynamic> j) => BookingLine(
         name: j['name'] as String,
         price: (j['price'] as num).toDouble(),
         quantity: j['quantity'] as int,
         unit: j['unit'] as String? ?? '',
+        days: j['days'] as int? ?? 1,
       );
 }
 
@@ -244,6 +304,7 @@ class Booking {
     this.rating,
     this.doneAt,
     this.cancelReason = '',
+    this.needsMeals = false,
   });
 
   final String id;
@@ -266,6 +327,9 @@ class Booking {
   final int? rating;
   final DateTime? doneAt;
   final String cancelReason;
+
+  /// Agreed when booking: the customer feeds the workers.
+  final bool needsMeals;
 
   double get subtotal => lines.fold(0, (s, l) => s + l.total);
   double get total => subtotal + deliveryFee;
@@ -294,6 +358,7 @@ class Booking {
         rating: rating ?? this.rating,
         doneAt: doneAt ?? this.doneAt,
         cancelReason: cancelReason ?? this.cancelReason,
+        needsMeals: needsMeals,
       );
 
   Map<String, dynamic> toJson() => {
@@ -315,6 +380,7 @@ class Booking {
         'rating': rating,
         'doneAt': doneAt?.toIso8601String(),
         'cancelReason': cancelReason,
+        'needsMeals': needsMeals,
       };
 
   factory Booking.fromJson(Map<String, dynamic> j) => Booking(
@@ -343,5 +409,6 @@ class Booking {
             ? null
             : DateTime.parse(j['doneAt'] as String),
         cancelReason: j['cancelReason'] as String? ?? '',
+        needsMeals: j['needsMeals'] as bool? ?? false,
       );
 }

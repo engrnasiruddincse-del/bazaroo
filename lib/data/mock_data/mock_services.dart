@@ -5,7 +5,53 @@ const _shop = BusinessKind.shop;
 
 ServiceCategory _c(String id, String name, String emoji, String group,
         [BusinessKind kind = BusinessKind.service]) =>
-    ServiceCategory(id: id, name: name, emoji: emoji, group: group, kind: kind);
+    ServiceCategory(
+      id: id,
+      name: name,
+      emoji: emoji,
+      group: group,
+      kind: kind,
+      byDay: const {'harvest', 'soil', 'labour', 'pond', 'tree'}.contains(id),
+      toOrder: const {'homecake', 'handwork'}.contains(id),
+      examples: _examples[id] ?? const [],
+    );
+
+const _examples = <String, List<(String, String)>>{
+  'harvest': [
+    ('ধান কাটা, একজন সারাদিন', 'জন'), ('গম কাটা, একজন সারাদিন', 'জন'),
+    ('চুক্তিতে ধান কাটা', 'বিঘা'), ('কাটা, বাঁধা ও বাড়ি আনা', 'বিঘা'),
+    ('ভুট্টা তোলা, একজন সারাদিন', 'জন'), ('পাট কাটা, একজন সারাদিন', 'জন'), //
+  ],
+  'soil': [
+    ('মাটি কাটা, একজন সারাদিন', 'জন'), ('ভিটা ভরাট', 'ট্রলি'),
+    ('চুক্তিতে মাটি কাটা', 'হাজার ঘনফুট'), ('নালা কাটা', 'হাত'), //
+  ],
+  'labour': [
+    ('একজন, সারাদিন', 'জন'), ('চারা রোপণ, একজন সারাদিন', 'জন'),
+    ('নিড়ানি, একজন সারাদিন', 'জন'), ('মাল ওঠানামা, একজন সারাদিন', 'জন'),
+    ('কীটনাশক ছিটানো', 'বিঘা'), //
+  ],
+  'thresh': [('ধান মাড়াই', 'বিঘা'), ('গম মাড়াই', 'বিঘা'), ('ভুট্টা মাড়াই', 'মণ')],
+  'tractor': [('জমি চাষ, এক চাষ', 'বিঘা'), ('জমি চাষ ও মই', 'বিঘা'), ('ট্রলি ভাড়া', 'ট্রিপ')],
+  'irrigation': [('সেচ', 'ঘণ্টা'), ('পুরো মৌসুমের সেচ', 'বিঘা'), ('পাম্প ভাড়া', 'দিন')],
+  'tree': [('গাছ কাটা', 'গাছ'), ('ডাব পাড়া', 'গাছ'), ('ডাল ছাঁটা, একজন সারাদিন', 'জন')],
+  'pond': [('পুকুর কাটা, একজন সারাদিন', 'জন'), ('জাল টেনে মাছ ধরা', 'বার')],
+  'homecake': [
+    ('জন্মদিনের কেক', 'পাউন্ড'), ('কাপকেক', 'পিস'), ('ভাপা পিঠা', 'পিস'),
+    ('পাটিসাপটা পিঠা', 'পিস'), ('রসমালাই', 'কেজি'), ('রসগোল্লা', 'কেজি'),
+    ('পায়েস', 'কেজি'), ('আচার', 'কেজি'), ('নাড়ু', 'কেজি'),
+    ('দুপুরের খাবার', 'প্লেট'), //
+  ],
+  'handwork': [
+    ('নকশিকাঁথা, বড়', 'পিস'), ('শিশুর কাঁথা', 'পিস'), ('কুশন কভার', 'জোড়া'),
+    ('কুশিকাটার কাজ', 'পিস'), ('হাতের কাজের শাড়ি', 'পিস'), //
+  ],
+  'tailor': [('ব্লাউজ সেলাই', 'পিস'), ('থ্রি-পিস সেলাই', 'সেট'), ('পাঞ্জাবি সেলাই', 'পিস')],
+  'care': [('শিশু দেখাশোনা, সারাদিন', 'দিন'), ('বয়স্কের দেখাশোনা', 'মাস')],
+  'maid': [('এক দিনের কাজ', 'দিন'), ('মাসিক, ১ বেলা', 'মাস'), ('মাসিক, সারাদিন', 'মাস')],
+  'mason': [('রাজমিস্ত্রি, সারাদিন', 'দিন'), ('জোগালি, সারাদিন', 'দিন')],
+  'catering': [('রান্না, ১০০ জনের', 'বার'), ('প্যান্ডেল ও চেয়ার', 'দিন')],
+};
 
 final mockServiceCategories = <ServiceCategory>[
   _c('mudi', 'মুদি দোকান', '🏪', 'দোকান থেকে অর্ডার', _shop),
@@ -86,6 +132,9 @@ Business _b(
   bool homeService = true,
   String hours = 'সকাল ৯টা – রাত ৮টা',
   double deliveryFee = 0,
+  int teamSize = 0,
+  bool needsMeals = false,
+  int leadDays = 0,
 }) =>
     Business(
       id: id,
@@ -105,6 +154,9 @@ Business _b(
       homeService: homeService,
       hours: hours,
       deliveryFee: deliveryFee,
+      teamSize: teamSize,
+      needsMeals: needsMeals,
+      leadDays: leadDays,
       offerings: [
         for (final (i, o) in offerings.indexed)
           Offering(id: '${id}_$i', name: o.$1, price: o.$2, unit: o.$3),
@@ -247,15 +299,15 @@ final mockBusinesses = <Business>[
         ('গম কাটা, একজন সারাদিন', 750, 'জন'),
         ('চুক্তিতে ধান কাটা', 3500, 'বিঘা'),
       ],
-      hours: 'ভোর ৬টা – বিকাল ৫টা'),
+      hours: 'ভোর ৬টা – বিকাল ৫টা', teamSize: 12, needsMeals: true),
   _b('b22', 'সাভার মাটি কাটার লোক', 'soil', 'সাভার', 'ঢাকা', 23.8550, 90.2620, 4.4, 31,
       'ভিটা ভরাট, নালা ও গর্ত কাটা। নিজেদের কোদাল ও ঝুড়ি আছে।',
       [('মাটি কাটা, একজন সারাদিন', 850, 'জন'), ('ভিটা ভরাট', 1200, 'ট্রলি')],
-      hours: 'সকাল ৭টা – বিকাল ৫টা'),
+      hours: 'সকাল ৭টা – বিকাল ৫টা', teamSize: 8),
   _b('b23', 'ভাই ভাই শ্রমিক দল', 'labour', 'শ্রীপুর', 'গাজীপুর', 24.1980, 90.4680, 4.5,
       38, 'চারা রোপণ, নিড়ানি, মাল ওঠানামা ও যেকোনো দিনমজুরির কাজ।',
       [('একজন, সারাদিন', 700, 'জন'), ('একজন, আধা বেলা', 400, 'জন')],
-      hours: 'সকাল ৭টা – বিকাল ৫টা'),
+      hours: 'সকাল ৭টা – বিকাল ৫টা', teamSize: 10, needsMeals: true),
   _b('b24', 'সাদিয়ার ঘরের খাবার', 'homecake', 'মিরপুর-২', 'ঢাকা', 23.8045, 90.3610, 4.9,
       67, 'ঘরে বানানো কেক, পিঠা ও মিষ্টি। একদিন আগে অর্ডার দিন। কেকে কী লিখতে হবে নোটে জানান।',
       [
@@ -265,7 +317,7 @@ final mockBusinesses = <Business>[
         ('রসমালাই', 450, 'কেজি'),
         ('ভাপা ও পাটিসাপটা পিঠা', 25, 'পিস'),
       ],
-      deliveryFee: 60),
+      deliveryFee: 60, leadDays: 1),
   _b('b25', 'জামালপুর নকশিঘর', 'handwork', 'জামালপুর সদর', 'জামালপুর', 24.9375, 89.9370,
       4.8, 45, 'গ্রামের মহিলাদের হাতের সেলাই। পছন্দের নকশায় অর্ডার নেওয়া হয়।',
       [
@@ -273,7 +325,7 @@ final mockBusinesses = <Business>[
         ('শিশুর কাঁথা', 650, 'পিস'),
         ('কুশন কভার', 350, 'জোড়া'),
       ],
-      deliveryFee: 130),
+      deliveryFee: 130, leadDays: 7),
 ];
 
 List<Booking> seedBookings() {
@@ -313,7 +365,10 @@ Booking demoIncomingBooking(Business b) {
     lines: [BookingLine(name: o.name, price: o.price, quantity: 1, unit: o.unit)],
     address: b.locationLabel,
     createdAt: now,
-    scheduledAt: b.isShop ? null : now.add(const Duration(days: 1)),
+    scheduledAt: b.isShop && b.leadDays == 0
+        ? null
+        : now.add(Duration(days: b.leadDays < 1 ? 1 : b.leadDays)),
+    needsMeals: b.needsMeals,
     deliveryFee: b.deliveryFee,
     note: 'এটি পরীক্ষার জন্য একটি নমুনা অনুরোধ।',
   );

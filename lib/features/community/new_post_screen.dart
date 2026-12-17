@@ -16,18 +16,21 @@ import 'community_controller.dart';
 
 class NewPostScreen extends ConsumerStatefulWidget {
   const NewPostScreen(
-      {super.key, this.type = PostType.general, this.pickPhoto = false});
+      {super.key, this.type = PostType.general, this.pickPhoto = false, this.text = ''});
   final PostType type;
 
   /// Opens the gallery straight away.
   final bool pickPhoto;
+
+  /// Already written when the page opens.
+  final String text;
 
   @override
   ConsumerState<NewPostScreen> createState() => _NewPostScreenState();
 }
 
 class _NewPostScreenState extends ConsumerState<NewPostScreen> {
-  final _text = TextEditingController();
+  late final _text = TextEditingController(text: widget.text);
   late PostType _type = widget.type;
   String _image = '';
   String? _productId;

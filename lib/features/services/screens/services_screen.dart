@@ -199,6 +199,7 @@ class BusinessListScreen extends ConsumerWidget {
                   title: 'এখানে এখনো কেউ যুক্ত হয়নি',
                   message: 'আপনি কি এই সেবা দেন? প্রথম হিসেবে যোগ দিন।',
                   actions: [
+                    if (cat != null) _AskButton(cat),
                     FilledButton(
                       onPressed: () =>
                           context.push('/add-business?category=$categoryId'),
@@ -209,12 +210,37 @@ class BusinessListScreen extends ConsumerWidget {
               }
               return ListView.separated(
                 padding: const EdgeInsets.all(16),
-                itemCount: list.length,
+                itemCount: list.length + (cat == null ? 0 : 1),
                 separatorBuilder: (_, _) => const SizedBox(height: 10),
-                itemBuilder: (_, i) => BusinessCard(business: list[i]),
+                itemBuilder: (_, i) => i < list.length
+                    ? BusinessCard(business: list[i])
+                    : _AskButton(cat!),
               );
             },
           ),
     );
   }
+}
+
+/// Posts what is needed, so workers and makers nearby can answer.
+class _AskButton extends StatelessWidget {
+  const _AskButton(this.category);
+  final ServiceCategory category;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+        onPressed: () => context.push(Uri(path: '/new-post', queryParameters: {
+          'type': 'need',
+          'text': [
+            '${category.name}: ${category.byDay ? 'লোক লাগবে' : 'দরকার'}।',
+            if (category.byDay) 'কত জন: ' else 'কী লাগবে: ',
+            'কবে: ',
+            'কোথায়: ',
+          ].join('\n'),
+        }).toString()),
+        icon: const Icon(Icons.campaign_outlined),
+        label: Text(category.byDay
+            ? 'লোক লাগবে, পোস্ট দিন'
+            : 'যা দরকার লিখে পোস্ট দিন'),
+      );
 }

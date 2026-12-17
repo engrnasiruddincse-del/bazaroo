@@ -14,6 +14,7 @@ import 'package:bazaroo/features/products/products_controller.dart';
 import 'package:bazaroo/features/search/shop_search.dart';
 import 'package:bazaroo/features/sell/spoken_product.dart';
 import 'package:bazaroo/features/services/screens/add_business_screen.dart';
+import 'package:bazaroo/features/services/screens/business_screen.dart';
 import 'package:bazaroo/features/services/services_controller.dart';
 import 'package:bazaroo/features/work/jobs_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -252,5 +253,88 @@ void main() {
     expect(find.textContaining('বিক্রেতা বাতিল করেছেন। কারণ: $outOfStockReason'),
         findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  group('hiring and ordering ahead', () {
+    Future<(ProviderContainer, GoRouter)> page(
+        WidgetTester tester, String id) async {
+      SharedPreferences.setMockInitialValues({LocalStorage.kUserProfile: _user});
+      final c = await _open();
+      await tester.binding.setSurfaceSize(const Size(412, 1600));
+      final router = GoRouter(initialLocation: '/b', routes: [
+        GoRoute(path: '/b', builder: (_, _) => BusinessScreen(businessId: id)),
+        GoRoute(
+            path: '/bookings',
+            builder: (_, _) => const Scaffold(body: Text('OK'))),
+      ]);
+      await tester.pumpWidget(UncontrolledProviderScope(
+          container: c, child: MaterialApp.router(routerConfig: router)));
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+      return (c, router);
+    }
+
+    testWidgets('workers are paid per head and per day', (tester) async {
+      final (c, _) = await page(tester, 'b21');
+      await tester.tap(find.text('যোগ করুন').first); // ৳800 a day
+      await tester.pump();
+      for (var i = 0; i < 14; i++) {
+        await tester.tap(find.byTooltip('বাড়ান').first);
+        await tester.pump();
+      }
+      // The team has twelve people.
+      await tester.tap(find.text('বুকিং করুন • ৳৯,৬০০'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('দিন বাড়ান'));
+      await tester.pump();
+      expect(find.text('৳১৯,২০০'), findsWidgets);
+      expect(find.text('কোন সময়ে?'), findsNothing);
+      expect(find.text('কাজের লোকের খাবার আপনাকে দিতে হবে।'), findsOneWidget);
+      await tester.ensureVisible(find.text('অনুরোধ পাঠান'));
+      await tester.tap(find.text('অনুরোধ পাঠান'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      final b = Booking.fromJson(
+          c.read(bookingsControllerProvider).requireValue.first.toJson());
+      expect((b.total, b.lines.single.amount, b.needsMeals),
+          (19200, '১২ জন × ২ দিন', true));
+      expect(b.scheduledAt!.hour, 7);
+    });
+
+    testWidgets('a cake is ordered for a day the maker can manage',
+        (tester) async {
+      final (c, _) = await page(tester, 'b24');
+      await tester.tap(find.text('যোগ করুন').first);
+      await tester.pump();
+      await tester.tap(find.textContaining('অর্ডার করুন •'));
+      await tester.pumpAndSettle();
+      expect(find.text('আজ'), findsNothing);
+      expect(find.text('আগামীকাল'), findsOneWidget);
+      await tester.ensureVisible(find.text('অর্ডার পাঠান'));
+      await tester.tap(find.text('অর্ডার পাঠান'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      final b = c.read(bookingsControllerProvider).requireValue.first;
+      expect(b.scheduledAt!.isAfter(DateTime.now()), isTrue);
+      expect(b.lines.single.days, 1);
+    });
+
+    testWidgets('a new team leader taps the work and adds a price',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({LocalStorage.kUserProfile: _user});
+      final c = await _open();
+      await tester.binding.setSurfaceSize(const Size(412, 2200));
+      await tester.pumpWidget(UncontrolledProviderScope(
+          container: c,
+          child: const MaterialApp(
+              home: AddBusinessScreen(categoryId: 'harvest'))));
+      await tester.pumpAndSettle();
+      const work = 'গম কাটা, একজন সারাদিন';
+      await tester.tap(find.widgetWithText(ActionChip, work));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(ActionChip, work), findsNothing);
+      expect(find.widgetWithText(TextFormField, work), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'জন'), findsOneWidget);
+      expect(find.text('খাবার গ্রাহক দেবেন'), findsOneWidget);
+    });
   });
 }

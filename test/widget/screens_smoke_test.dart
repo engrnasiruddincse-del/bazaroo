@@ -24,7 +24,7 @@ const routes = [
   '/order/o1001', '/order/o2001', '/chats', '/chat/c1', '/notifications',
   '/cart', '/settings', '/help', '/terms', '/privacy', '/delete-account', '/change-password', '/community', '/post/w1', '/new-post', '/services',
   '/services/mudi', '/services/wood', '/business/b1', '/business/b6',
-  '/my-businesses', '/edit-business/my1', '/business/my1', '/services/harvest', '/search?q=আলু', '/search?q=ধান কাটার লোক', '/business/b24',
+  '/my-businesses', '/edit-business/my1', '/business/my1', '/services/harvest', '/search?q=আলু', '/search?q=ধান কাটার লোক', '/business/b24', '/business/b21', '/add-business?category=harvest', '/add-business?category=homecake', '/new-post?type=need&text=ধান',
   '/add-business', '/add-business?category=mudi', '/bookings',
   '/bookings?tab=incoming', '/edit-profile', '/location-permission',
   '/register', '/forgot-password', '/otp?phone=01811111111&purpose=register',

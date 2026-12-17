@@ -89,6 +89,10 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
     for (final o in _old?.offerings ?? const <Offering>[]) _Line(o),
     if (_old == null || _old.offerings.isEmpty) _Line(),
   ];
+  late final _team = TextEditingController(
+      text: (_old?.teamSize ?? 0) > 0 ? Bn.plain(_old!.teamSize) : '');
+  late bool _needsMeals = _old?.needsMeals ?? false;
+  late int _leadDays = _old?.leadDays ?? 1;
   late String? _categoryId = _old?.categoryId ?? widget.categoryId;
   late bool _homeService = _old?.homeService ?? true;
   late List<String> _photos = [
@@ -101,7 +105,7 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _phone, _about, _hours, _fee]) {
+    for (final c in [_name, _phone, _about, _hours, _fee, _team]) {
       c.dispose();
     }
     for (final l in _lines) {
@@ -143,6 +147,9 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
       deliveryFee: cat.kind == BusinessKind.shop && _homeService
           ? Bn.parseNumber(_fee.text) ?? 0
           : 0,
+      teamSize: cat.byDay ? Bn.parseNumber(_team.text)?.toInt() ?? 0 : 0,
+      needsMeals: cat.byDay && _needsMeals,
+      leadDays: cat.toOrder ? _leadDays : 0,
       isOpen: old?.isOpen ?? true,
       rating: old?.rating ?? 0,
       reviewCount: old?.reviewCount ?? 0,
@@ -194,6 +201,15 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
     if (info != null && mounted) setState(() => _place = info);
   }
 
+  /// An empty line of the price list, a new one if all are used.
+  _Line _freeLine() {
+    final free = _lines.where((l) => l.isEmpty).firstOrNull;
+    if (free != null) return free;
+    final added = _Line();
+    _lines.add(added);
+    return added;
+  }
+
   /// "মিনিকেট চাল প্রতি কেজি ৭৫ টাকা" fills one line of the price list.
   Future<void> _sayLine(bool isShop) async {
     final said = await showVoiceInput(context,
@@ -203,8 +219,7 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
     if (said == null || said.isEmpty || !mounted) return;
     final p = parseSpokenProduct(said);
     setState(() {
-      var line = _lines.where((l) => l.isEmpty).firstOrNull;
-      if (line == null) _lines.add(line = _Line());
+      final line = _freeLine();
       line.name.text = p.name;
       if (p.price != null) line.price.text = Bn.plain(p.price!);
       if (p.unit != null) line.unit.text = p.unit!;
@@ -231,6 +246,11 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
     final appPlace = ref.watch(locationControllerProvider).location;
     final placeLabel = _place?.shortLabel ??
         (_old == null ? appPlace?.shortLabel : _old.locationLabel);
+    final named = {for (final l in _lines) l.name.text.trim()};
+    final unused = [
+      for (final e in cat?.examples ?? const <(String, String)>[])
+        if (!named.contains(e.$1)) e,
+    ];
     const bnDigits = [BnDigitsFormatter()];
     final t = Theme.of(context).textTheme;
     const gap = SizedBox(height: 12);
@@ -312,7 +332,11 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
                 value: _homeService,
                 onChanged: (v) => setState(() => _homeService = v),
                 title:
-                    Text(isShop ? 'হোম ডেলিভারি দিই' : 'গ্রাহকের বাসায় যাই'),
+                    Text(isShop
+                        ? 'হোম ডেলিভারি দিই'
+                        : cat?.byDay ?? false
+                            ? 'কাজের জায়গায় যাই'
+                            : 'গ্রাহকের বাসায় যাই'),
               ),
               if (isShop && _homeService)
                 TextFormField(
@@ -327,6 +351,41 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
                     return n == null || n < 0 ? 'সঠিক সংখ্যা লিখুন' : null;
                   },
                 ),
+              if (cat?.byDay ?? false) ...[
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _needsMeals,
+                  onChanged: (v) => setState(() => _needsMeals = v),
+                  title: const Text('খাবার গ্রাহক দেবেন'),
+                ),
+                TextFormField(
+                  controller: _team,
+                  inputFormatters: bnDigits,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                      labelText: 'একসাথে কত জন যেতে পারেন? (ঐচ্ছিক)'),
+                  validator: (v) => v == null || v.trim().isEmpty
+                      ? null
+                      : Validators.positiveNumber(v, 'সংখ্যা'),
+                ),
+              ],
+              if (cat?.toOrder ?? false) ...[
+                gap,
+                Text('কত দিন আগে অর্ডার দিতে হবে?', style: t.titleSmall),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final d in {0, 1, 2, 3, 7, 15, _leadDays})
+                      ChoiceChip(
+                        label: Text(d == 0 ? 'সাথে সাথে' : '${Bn.digits(d)} দিন'),
+                        selected: _leadDays == d,
+                        onSelected: (_) => setState(() => _leadDays = d),
+                      ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 18),
               Text(isShop ? 'পণ্য ও দাম' : 'সেবা ও দাম', style: t.titleMedium),
               const SizedBox(height: 8),
@@ -335,6 +394,28 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
                 icon: const Icon(Icons.mic_rounded),
                 label: const Text('নাম ও দাম বলে দিন'),
               ),
+              if (unused.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text('চাপ দিয়ে বেছে নিন, তারপর শুধু দাম দিন',
+                    style: t.bodySmall),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final (name, unit) in unused)
+                      ActionChip(
+                        avatar: const Icon(Icons.add_rounded, size: 18),
+                        label: Text(name),
+                        onPressed: () => setState(() {
+                          final line = _freeLine();
+                          line.name.text = name;
+                          line.unit.text = unit;
+                        }),
+                      ),
+                  ],
+                ),
+              ],
               for (final l in _lines) ...[
                 const SizedBox(height: 10),
                 SurfaceCard(

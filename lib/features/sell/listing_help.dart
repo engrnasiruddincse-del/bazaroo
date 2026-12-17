@@ -50,6 +50,9 @@ const _food = {
 /// claims them by itself.
 List<String> traitsFor(String? categoryId) => categoryId == null
     ? const []
+    : categoryId == 'homefood'
+    ? const ['বাড়িতে তৈরি', 'আজকের তাজা', 'অর্ডার দিলে বানিয়ে দিই',
+        'কম মিষ্টি', 'কৃত্রিম রং ছাড়া']
     : _food.contains(categoryId)
         ? const ['আজকের তাজা', 'নিজের খামার বা বাগানের', 'রাসায়নিক ছাড়া',
             'বাড়িতে তৈরি']

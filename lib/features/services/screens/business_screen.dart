@@ -187,7 +187,9 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
                       label: switch ((b.isShop, b.homeService)) {
                         (true, true) => 'হোম ডেলিভারি',
                         (true, false) => 'দোকান থেকে নিতে হবে',
-                        (false, true) => 'বাসায় এসে সেবা দেয়',
+                        (false, true) => cat?.byDay ?? false
+                            ? 'কাজের জায়গায় যায়'
+                            : 'বাসায় এসে সেবা দেয়',
                         (false, false) => 'দোকানে যেতে হবে',
                       },
                       color: AppColors.primary,
@@ -197,6 +199,18 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
                     ),
                   ],
                 ),
+                if (b.teamSize > 0 || b.needsMeals || b.leadDays > 0) ...[
+                  const SizedBox(height: 10),
+                  if (b.teamSize > 0)
+                    _info(Icons.groups_rounded,
+                        'একসাথে ${Bn.digits(b.teamSize)} জন পর্যন্ত আসতে পারেন'),
+                  if (b.needsMeals)
+                    _info(Icons.restaurant_rounded,
+                        mine ? 'খাবার গ্রাহক দেবেন' : 'কাজের লোকের খাবার আপনাকে দিতে হবে'),
+                  if (b.leadDays > 0)
+                    _info(Icons.timer_outlined,
+                        '${Bn.digits(b.leadDays)} দিন আগে অর্ডার দিতে হয়'),
+                ],
                 if (b.about.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Text(b.about),
@@ -232,7 +246,7 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
               children: [
                 for (final (i, o) in b.offerings.indexed) ...[
                   if (i > 0) const Divider(height: 1),
-                  _offering(o, canOrder: !mine && b.isOpen),
+                  _offering(o, canOrder: !mine && b.isOpen, teamSize: b.teamSize),
                 ],
               ],
             ),
@@ -318,8 +332,9 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
         ),
       );
 
-  Widget _offering(Offering o, {required bool canOrder}) {
+  Widget _offering(Offering o, {required bool canOrder, int teamSize = 0}) {
     final q = _cart[o.id] ?? 0;
+    final full = o.perWorker && teamSize > 0 && q >= teamSize;
     final t = Theme.of(context).textTheme;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
@@ -352,9 +367,9 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
             Text(Bn.digits(q), style: t.titleMedium),
             IconButton(
               tooltip: 'বাড়ান',
-              onPressed: () => _change(o.id, 1),
-              icon: const Icon(Icons.add_circle_rounded,
-                  color: AppColors.primary),
+              onPressed: full ? null : () => _change(o.id, 1),
+              icon: const Icon(Icons.add_circle_rounded),
+              color: AppColors.primary,
             ),
           ],
         ],
@@ -384,8 +399,53 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
   late final _address = TextEditingController(
       text: ref.read(authControllerProvider)?.address ?? '');
   final _note = TextEditingController();
-  int _day = 1;
+  late final _category = ref.read(serviceCategoryByIdProvider(b.categoryId));
+  late final _byDay = _category?.byDay ?? false;
+
+  /// Shops deliver as soon as they can, unless they make it to order.
+  late final _asksDay =
+      !b.isShop || b.leadDays > 0 || (_category?.toOrder ?? false);
+  late final int _firstDay = b.isShop ? b.leadDays : 1;
+  late int _day = _firstDay;
   int _hour = 9;
+  int _days = 1;
+
+  bool get _hiresWorkers =>
+      widget.lines.any((l) => l.unit == Offering.workerUnit);
+  List<BookingLine> get _lines => [
+        for (final l in widget.lines)
+          l.unit == Offering.workerUnit
+              ? BookingLine(
+                  name: l.name,
+                  price: l.price,
+                  quantity: l.quantity,
+                  unit: l.unit,
+                  days: _days)
+              : l,
+      ];
+
+  String _dayName(int offset) => switch (offset) {
+        0 => 'আজ',
+        1 => 'আগামীকাল',
+        _ => '${Bn.digits(_dayAt(offset).day)} ${Bn.months[_dayAt(offset).month - 1]}',
+      };
+
+  Future<void> _pickDay() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _dayAt(_day),
+      firstDate: _dayAt(_firstDay),
+      lastDate: _dayAt(120),
+      helpText: 'কোন তারিখে?',
+      cancelText: 'থাক',
+      confirmText: 'ঠিক আছে',
+    );
+    if (picked == null || !mounted) return;
+    final today = _dayAt(0);
+    setState(() => _day = DateTime.utc(picked.year, picked.month, picked.day)
+        .difference(DateTime.utc(today.year, today.month, today.day))
+        .inDays);
+  }
   bool _sending = false;
 
   Business get b => widget.business;
@@ -420,12 +480,13 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
             customerId: AppConstants.currentUserId,
             customerName: user?.name ?? 'আপনি',
             customerPhone: user?.phone ?? '',
-            lines: widget.lines,
+            lines: _lines,
+            needsMeals: b.needsMeals,
             address: _needsAddress ? _address.text.trim() : b.locationLabel,
             createdAt: now,
-            scheduledAt: b.isShop
-                ? null
-                : DateTime(day.year, day.month, day.day, _hour),
+            scheduledAt: _asksDay
+                ? DateTime(day.year, day.month, day.day, _byDay ? 7 : _hour)
+                : null,
             deliveryFee: _fee,
             note: _note.text.trim(),
           ));
@@ -440,7 +501,7 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final subtotal = widget.lines.fold<double>(0, (s, l) => s + l.total);
+    final subtotal = _lines.fold<double>(0, (s, l) => s + l.total);
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
@@ -454,30 +515,63 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
                   style: t.titleLarge),
               Text(b.name, style: t.bodySmall),
               const SizedBox(height: 12),
-              for (final l in widget.lines)
-                _row('${l.name} × ${Bn.digits(l.quantity)}',
+              for (final l in _lines)
+                _row('${l.name} × ${l.amount}',
                     Bn.currency(l.total)),
               if (_fee > 0) _row('ডেলিভারি চার্জ', Bn.currency(_fee)),
               const Divider(height: 18),
               _row('মোট', Bn.currency(subtotal + _fee), bold: true),
-              if (!b.isShop) ...[
+              if (_hiresWorkers) ...[
                 const SizedBox(height: 14),
-                Text('কবে দরকার?', style: t.titleSmall),
+                Row(
+                  children: [
+                    Expanded(
+                        child: Text('কত দিন কাজ করবেন?', style: t.titleSmall)),
+                    IconButton(
+                      tooltip: 'দিন কমান',
+                      onPressed:
+                          _days > 1 ? () => setState(() => _days--) : null,
+                      icon: const Icon(Icons.remove_circle_outline_rounded),
+                    ),
+                    Text('${Bn.digits(_days)} দিন', style: t.titleMedium),
+                    IconButton(
+                      tooltip: 'দিন বাড়ান',
+                      onPressed:
+                          _days < 60 ? () => setState(() => _days++) : null,
+                      icon: const Icon(Icons.add_circle_rounded),
+                      color: AppColors.primary,
+                    ),
+                  ],
+                ),
+              ],
+              if (b.needsMeals)
+                Text('কাজের লোকের খাবার আপনাকে দিতে হবে।', style: t.bodyMedium),
+              if (_asksDay) ...[
+                const SizedBox(height: 14),
+                Text(_hiresWorkers ? 'কবে থেকে?' : 'কবে দরকার?',
+                    style: t.titleSmall),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 8,
                   runSpacing: 4,
                   children: [
-                    for (var i = 1; i <= 5; i++)
+                    for (final i in {
+                      for (var n = 0; n < 5; n++) _firstDay + n,
+                      _day,
+                    })
                       ChoiceChip(
-                        label: Text(i == 1
-                            ? 'আগামীকাল'
-                            : '${Bn.digits(_dayAt(i).day)} ${Bn.months[_dayAt(i).month - 1]}'),
+                        label: Text(_dayName(i)),
                         selected: _day == i,
                         onSelected: (_) => setState(() => _day = i),
                       ),
+                    ActionChip(
+                      avatar: const Icon(Icons.calendar_month_rounded, size: 18),
+                      label: const Text('অন্য তারিখ'),
+                      onPressed: _pickDay,
+                    ),
                   ],
                 ),
+                if (!_byDay) ...[
                 const SizedBox(height: 10),
                 Text('কোন সময়ে?', style: t.titleSmall),
                 const SizedBox(height: 6),
@@ -493,15 +587,16 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
                       ),
                   ],
                 ),
+                ],
               ],
               const SizedBox(height: 14),
               if (_needsAddress)
                 TextFormField(
                   controller: _address,
                   maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'আপনার ঠিকানা',
-                    prefixIcon: Icon(Icons.home_outlined),
+                  decoration: InputDecoration(
+                    labelText: _byDay ? 'কাজের জায়গা' : 'আপনার ঠিকানা',
+                    prefixIcon: const Icon(Icons.home_outlined),
                   ),
                   validator: (v) => (v == null || v.trim().isEmpty)
                       ? 'আপনার ঠিকানা দিন'
@@ -515,9 +610,13 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
                 controller: _note,
                 maxLines: 2,
                 decoration: InputDecoration(
-                  labelText: b.isShop
-                      ? 'নোট (ঐচ্ছিক)'
-                      : 'সমস্যা বা কাজের বিবরণ (ঐচ্ছিক)',
+                  labelText: _byDay
+                      ? 'জমি কতটুকু, কী কাজ (ঐচ্ছিক)'
+                      : _category?.toOrder ?? false
+                          ? 'কেমন চাই, কী লেখা হবে (ঐচ্ছিক)'
+                          : b.isShop
+                              ? 'নোট (ঐচ্ছিক)'
+                              : 'সমস্যা বা কাজের বিবরণ (ঐচ্ছিক)',
                   prefixIcon: const Icon(Icons.sticky_note_2_outlined),
                 ),
               ),
