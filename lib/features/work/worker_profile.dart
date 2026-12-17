@@ -17,7 +17,11 @@ enum RiderType {
 /// How the user wants to earn: as a rider, a driver, or both.
 class WorkerProfile {
   const WorkerProfile(
-      {this.riderType, this.vehicleId, this.plate = '', this.online = true});
+      {this.riderType,
+      this.vehicleId,
+      this.plate = '',
+      this.photo = '',
+      this.online = true});
 
   /// Null when not delivering.
   final RiderType? riderType;
@@ -25,17 +29,25 @@ class WorkerProfile {
   /// Service category of the vehicle driven; null when not driving.
   final String? vehicleId;
   final String plate;
+
+  /// Shown to customers so they know who is coming.
+  final String photo;
   final bool online;
 
   bool get delivers => riderType != null;
 
   WorkerProfile withOnline(bool value) => WorkerProfile(
-      riderType: riderType, vehicleId: vehicleId, plate: plate, online: value);
+      riderType: riderType,
+      vehicleId: vehicleId,
+      plate: plate,
+      photo: photo,
+      online: value);
 
   Map<String, dynamic> toJson() => {
         'riderType': riderType?.name,
         'vehicleId': vehicleId,
         'plate': plate,
+        'photo': photo,
         'online': online,
       };
 
@@ -43,6 +55,7 @@ class WorkerProfile {
         riderType: RiderType.values.asNameMap()[j['riderType']],
         vehicleId: j['vehicleId'] as String?,
         plate: j['plate'] as String? ?? '',
+        photo: j['photo'] as String? ?? '',
         online: j['online'] as bool? ?? true,
       );
 }

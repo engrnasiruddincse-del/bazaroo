@@ -1,11 +1,17 @@
 import 'dart:async';
 
 import 'package:bazaroo/app.dart';
+import 'package:bazaroo/core/services/location_service.dart';
+import 'package:bazaroo/core/services/map_service.dart';
 import 'package:bazaroo/core/services/speech_input.dart';
 import 'package:bazaroo/core/services/speech_output.dart';
 import 'package:bazaroo/core/storage/local_storage.dart';
+import 'package:bazaroo/core/utils/bn_format.dart';
 import 'package:bazaroo/core/widgets/app_image.dart';
 import 'package:bazaroo/data/models/order.dart';
+import 'package:bazaroo/data/models/spot.dart';
+import 'package:bazaroo/features/maps/places.dart';
+import 'package:bazaroo/features/work/trip_screens.dart';
 import 'package:bazaroo/data/repositories/repository_providers.dart';
 import 'package:bazaroo/features/orders/orders_controller.dart';
 import 'package:bazaroo/core/constants/commission.dart';
@@ -15,8 +21,10 @@ import 'package:bazaroo/features/work/jobs_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -48,8 +56,42 @@ class _Ear implements SpeechInput {
   Future<void> cancel() async {}
 }
 
+const _home = LatLng(23.8069, 90.3687);
+const _station = LatLng(23.7319, 90.4262);
+
+class _Gps extends LocationService {
+  _Gps(this.at);
+  final LatLng? at;
+  @override
+  Future<GpsResult> getCurrentPosition() async => at == null
+      ? const GpsResult(GpsStatus.denied)
+      : GpsResult(GpsStatus.success,
+          position: Position(
+              latitude: at!.latitude, longitude: at!.longitude,
+              timestamp: DateTime(2026), accuracy: 5, altitude: 0,
+              altitudeAccuracy: 0, heading: 0, headingAccuracy: 0,
+              speed: 0, speedAccuracy: 0));
+}
+
+class _Maps extends MapService {
+  bool offline = false;
+  @override
+  Future<List<Spot>> search(String query, {LatLng? near}) async {
+    if (offline) throw Exception('offline');
+    return const [Spot(name: 'কমলাপুর', detail: 'ঢাকা', at: _station)];
+  }
+
+  @override
+  Future<Spot?> nameOf(LatLng at) async =>
+      Spot(name: 'মিরপুর-১০', detail: 'ঢাকা', at: at);
+  @override
+  Future<TripRoute> route(LatLng from, LatLng to) async =>
+      TripRoute(km: 12.8, minutes: 65, points: [from, to]);
+}
+
 void main() {
   late _Voice voice;
+  late _Maps maps;
 
   setUpAll(() {
     GoogleFonts.config.allowRuntimeFetching = false;
@@ -57,7 +99,7 @@ void main() {
   });
 
   Future<ProviderContainer> open(WidgetTester tester, String route,
-      {Map<String, Object> saved = const {}}) async {
+      {Map<String, Object> saved = const {}, LatLng? gps = _home}) async {
     SharedPreferences.setMockInitialValues({
       LocalStorage.kOnboardingDone: true,
       LocalStorage.kLocationPromptSeen: true,
@@ -70,11 +112,14 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
     final sp = await SharedPreferences.getInstance();
     voice = _Voice();
+    maps = _Maps();
     await tester.binding.setSurfaceSize(const Size(400, 1800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(sp),
+        locationServiceProvider.overrideWithValue(_Gps(gps)),
+        mapServiceProvider.overrideWithValue(maps),
         speechOutputProvider.overrideWithValue(voice),
         speechInputProvider
             .overrideWithValue(_Ear('আমার ২০টি ডিম আছে, প্রতিটি ১২ টাকা')),
@@ -203,18 +248,177 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
-  testWidgets('book a trip with the fare shown first', (tester) async {
+  Future<void> chooseStation(WidgetTester tester) async {
+    await tester.tap(find.text('কোথায় যাবেন?'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).last, 'কমলা');
+    await settle(tester);
+    await tester.tap(find.text('কমলাপুর'));
+    await settle(tester);
+  }
+
+  testWidgets('a trip needs only the destination, then runs to the rating',
+      (tester) async {
     final c = await open(tester, '/book-trip?vehicle=ridecng');
-    await tester.enterText(find.byType(TextFormField).at(1), 'কমলাপুর');
-    await tester.tap(find.text('৫ কিমি'));
+    expect(find.text('মিরপুর-১০, ঢাকা'), findsOneWidget, reason: 'from GPS');
+    await chooseStation(tester);
+    expect(find.textContaining('১২.৮ কিমি'), findsOneWidget);
+    expect(find.textContaining('১ ঘণ্টা ৫ মিনিট'), findsOneWidget);
+    expect(find.text('৳২২০'), findsOneWidget, reason: 'bike fare');
+    await tester.tap(find.text('চালক খুঁজুন • ৳৩১০'));
+    await settle(tester);
+
+    Job trip() => c.read(myTripsProvider).single;
+    expect((trip().price, trip().km, trip().status),
+        (310, 12.8, JobStatus.open));
+    expect(trip().startCode, matches(RegExp(r'^\d{4}$')));
+    expect(c.read(savedPlacesProvider).recent.single.name, 'কমলাপুর');
+
+    await tester.tap(find.text('ডেমো: পরের ধাপ দেখুন'));
+    await settle(tester);
+    expect(find.text('ঢাকা মেট্রো-থ ১১-২৩৪৫'), findsOneWidget);
+    expect(find.text('যাত্রা শুরুর কোড'), findsOneWidget);
+    expect(find.text('বিপদে ৯৯৯ এ কল করুন'), findsOneWidget);
+    final message = tripMessage(trip());
+    expect(message, contains('ঢাকা মেট্রো-থ'));
+    expect(message, isNot(contains(trip().startCode)));
+
+    for (var i = 0; i < 2; i++) {
+      await tester.ensureVisible(find.text('ডেমো: পরের ধাপ দেখুন'));
+      await tester.tap(find.text('ডেমো: পরের ধাপ দেখুন'));
+      await settle(tester);
+    }
+    expect(trip().status, JobStatus.done);
+    await tester.tap(find.byTooltip('৪ তারা'));
     await tester.pump();
-    expect(find.text('৳১৫০'), findsOneWidget);
-    await tester.tap(find.text('চালক খুঁজুন'));
+    await tester.tap(find.text('রেটিং দিন'));
+    await settle(tester);
+    expect(trip().rating, 4);
+    expect(find.text('আপনার রেটিং'), findsOneWidget);
+    // Everything survives being saved.
+    final copy = Job.fromJson(trip().toJson());
+    expect((copy.rating, copy.workerPlate, copy.pickupAt, copy.startCode),
+        (4, trip().workerPlate, _home, trip().startCode));
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('cancelling a trip asks why', (tester) async {
+    final c = await open(tester, '/book-trip');
+    await chooseStation(tester);
+    await tester.tap(find.textContaining('চালক খুঁজুন'));
+    await settle(tester);
+    await tester.tap(find.text('যাত্রা বাতিল করুন'));
+    await settle(tester);
+    await tester.tap(find.text('এখন আর যাব না'));
     await settle(tester);
     final trip = c.read(myTripsProvider).single;
-    expect((trip.price, trip.status), (150, JobStatus.open));
-    expect(find.text('চালক খোঁজা হচ্ছে'), findsOneWidget);
+    expect((trip.status, trip.cancelReason),
+        (JobStatus.cancelled, 'এখন আর যাব না'));
     await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('without GPS or internet a place can still be chosen',
+      (tester) async {
+    await open(tester, '/book-trip', gps: null, saved: {
+      LocalStorage.kSelectedLocation:
+          '{"source":"manual","latitude":23.7,"longitude":90.4,"district":"ঢাকা","isApproximate":true}',
+    });
+    expect(find.text('চেপে জায়গা বেছে নিন'), findsOneWidget,
+        reason: 'the middle of a district is not a pickup point');
+    maps.offline = true;
+    await tester.tap(find.text('কোথা থেকে'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).last, 'গাজী');
+    await settle(tester);
+    expect(find.textContaining('ইন্টারনেট থেকে জায়গা খোঁজা যাচ্ছে না'),
+        findsOneWidget);
+    await tester.tap(find.text('গাজীপুর'));
+    await settle(tester);
+    expect(find.textContaining('গাজীপুর'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('home is saved once from the map', (tester) async {
+    final c = await open(tester, '/book-trip');
+    await tester.tap(find.text('কোথায় যাবেন?'));
+    await settle(tester);
+    await tester.tap(find.text('বাসা'));
+    await settle(tester);
+    await tester.tap(find.text('এই জায়গাটি নিন'));
+    await settle(tester);
+    expect(c.read(savedPlacesProvider).slots[SavedSlot.home]!.name,
+        'মিরপুর-১০');
+    expect(find.text('গাড়ি ডাকুন'), findsWidgets);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('a driver sees the nearest work first and needs the code',
+      (tester) async {
+    final c = await open(tester, '/work', saved: {
+      LocalStorage.kWorkerProfile:
+          '{"riderType":"student","vehicleId":"ride","plate":"ঢাকা মেট্রো-হ ১","online":true}',
+    });
+    expect(find.textContaining('আপনার থেকে প্রায় ৫০ মিটার'), findsOneWidget);
+    final first = tester.getTopLeft(find.text('বাইক রাইড')).dy;
+    expect(first, lessThan(tester.getTopLeft(find.text('টমেটো × ৫ কেজি')).dy));
+    await tester.tap(find.text('কাজটি নেব').first);
+    await settle(tester);
+    expect(find.text('যাত্রীর কাছে যাওয়ার পথ'), findsOneWidget);
+    Job trip() => c.read(myJobsProvider).single;
+    expect(trip().workerPlate, 'ঢাকা মেট্রো-হ ১');
+
+    Future<void> enter(String code) async {
+      await tester.tap(find.text('যাত্রা শুরু'));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), code);
+      await tester.tap(find.text('যাত্রা শুরু').last);
+      await settle(tester);
+    }
+
+    await enter('9999');
+    expect(trip().status, JobStatus.accepted);
+    expect(find.textContaining('কোডটি মিলছে না'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await settle(tester);
+    await enter('১২৩৪');
+    expect(trip().status, JobStatus.started);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('a driver must give the vehicle number', (tester) async {
+    final c = await open(tester, '/work');
+    await tester.tap(find.text('বাইক রাইড'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('কাজ শুরু করুন'));
+    await tester.tap(find.text('কাজ শুরু করুন'));
+    await settle(tester);
+    expect(find.textContaining('গাড়ির নম্বর দিন'), findsOneWidget);
+    expect(c.read(availableJobsProvider), isEmpty);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  test('delivery is charged by distance, within limits', () {
+    double fee(double? km, {bool same = true}) =>
+        Pricing.deliveryFee(km: km, sameDistrict: same);
+    expect([fee(1), fee(5), fee(8), fee(12), fee(200)],
+        [80, 80, 110, 150, 150]);
+    expect([fee(null), fee(null, same: false)], [80, 150]);
+  });
+
+  test('reads place search, only Bangladesh and no doubles', () {
+    Map<String, Object> f(String name, String country) => {
+          'properties': {
+            'name': name, 'city': 'ঢাকা', 'state': 'ঢাকা', //
+            'countrycode': country,
+          },
+          'geometry': {'coordinates': [90, 23.5]},
+        };
+    final spots = MapService.spotsFrom({
+      'features': [f('কমলাপুর', 'BD'), f('কমলাপুর', 'BD'), f('আগরতলা', 'IN')],
+    });
+    expect(Bn.normalize('সড\u09BCক'), 'স\u09DCক');
+    expect(spots.single.label, 'কমলাপুর, ঢাকা');
+    expect(spots.single.at, const LatLng(23.5, 90));
   });
 
   testWidgets('collecting the goods yourself costs no delivery',

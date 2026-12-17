@@ -1,4 +1,7 @@
+import 'package:latlong2/latlong.dart';
+
 import '../../core/constants/commission.dart';
+import 'spot.dart';
 
 enum JobKind { delivery, trip }
 
@@ -23,6 +26,16 @@ extension JobStatusX on JobStatus {
         _ => -1,
       };
 }
+
+/// Who does a job, as the customer sees them.
+typedef JobWorker = ({
+  String id,
+  String name,
+  String phone,
+  String plate,
+  String photo,
+  double? rating,
+});
 
 /// Work a rider or driver can take: carrying an order, or a trip.
 class Job {
@@ -50,7 +63,16 @@ class Job {
     this.workerId,
     this.workerName = '',
     this.workerPhone = '',
+    this.workerPlate = '',
+    this.workerPhoto = '',
+    this.workerRating,
     this.doneAt,
+    this.pickupAt,
+    this.dropoffAt,
+    this.startCode = '',
+    this.rating,
+    this.review = '',
+    this.cancelReason = '',
   });
 
   final String id;
@@ -89,36 +111,72 @@ class Job {
   final String? workerId;
   final String workerName;
   final String workerPhone;
+  final String workerPlate;
+  final String workerPhoto;
+
+  /// Average from earlier customers; null for someone new.
+  final double? workerRating;
   final DateTime? doneAt;
+
+  /// Exact points, when known.
+  final LatLng? pickupAt;
+  final LatLng? dropoffAt;
+
+  /// Trip only: the passenger tells it to the driver, so the right person gets
+  /// into the right vehicle. A backend must check it and never send it to the
+  /// driver's phone.
+  final String startCode;
+
+  /// Stars the customer gave, 1 to 5.
+  final int? rating;
+  final String review;
+  final String cancelReason;
 
   bool get isDelivery => kind == JobKind.delivery;
   PaidWork get work => isDelivery ? PaidWork.delivery : PaidWork.trip;
   double get commission => work.commissionOn(price);
   double get earnings => work.earningsOn(price);
 
-  Job copyWith({JobStatus? status, DateTime? doneAt}) => _with(
-      status: status ?? this.status,
-      doneAt: doneAt ?? this.doneAt,
-      workerId: workerId,
-      workerName: workerName,
-      workerPhone: workerPhone);
-
-  Job takenBy({required String id, required String name, required String phone}) =>
+  Job copyWith({
+    JobStatus? status,
+    DateTime? doneAt,
+    int? rating,
+    String? review,
+    String? cancelReason,
+  }) =>
       _with(
-          status: JobStatus.accepted,
-          workerId: id,
-          workerName: name,
-          workerPhone: phone);
+        status: status ?? this.status,
+        doneAt: doneAt ?? this.doneAt,
+        rating: rating ?? this.rating,
+        review: review ?? this.review,
+        cancelReason: cancelReason ?? this.cancelReason,
+        worker: worker,
+      );
+
+  JobWorker? get worker => workerId == null
+      ? null
+      : (
+          id: workerId!,
+          name: workerName,
+          phone: workerPhone,
+          plate: workerPlate,
+          photo: workerPhoto,
+          rating: workerRating,
+        );
+
+  Job takenBy(JobWorker worker) =>
+      _with(status: JobStatus.accepted, worker: worker);
 
   /// Back on the list for someone else.
   Job released() => _with(status: JobStatus.open);
 
   Job _with({
     required JobStatus status,
+    JobWorker? worker,
     DateTime? doneAt,
-    String? workerId,
-    String workerName = '',
-    String workerPhone = '',
+    int? rating,
+    String review = '',
+    String cancelReason = '',
   }) =>
       Job(
         id: id,
@@ -131,7 +189,6 @@ class Job {
         customerName: customerName,
         customerPhone: customerPhone,
         createdAt: createdAt,
-        status: status,
         orderId: orderId,
         vehicleId: vehicleId,
         sellerId: sellerId,
@@ -141,10 +198,20 @@ class Job {
         km: km,
         scheduledAt: scheduledAt,
         note: note,
-        workerId: workerId,
-        workerName: workerName,
-        workerPhone: workerPhone,
+        pickupAt: pickupAt,
+        dropoffAt: dropoffAt,
+        startCode: startCode,
+        status: status,
+        workerId: worker?.id,
+        workerName: worker?.name ?? '',
+        workerPhone: worker?.phone ?? '',
+        workerPlate: worker?.plate ?? '',
+        workerPhoto: worker?.photo ?? '',
+        workerRating: worker?.rating,
         doneAt: doneAt,
+        rating: rating,
+        review: review,
+        cancelReason: cancelReason,
       );
 
   Map<String, dynamic> toJson() => {
@@ -171,7 +238,16 @@ class Job {
         'workerId': workerId,
         'workerName': workerName,
         'workerPhone': workerPhone,
+        'workerPlate': workerPlate,
+        'workerPhoto': workerPhoto,
+        'workerRating': workerRating,
         'doneAt': doneAt?.toIso8601String(),
+        'pickupAt': pickupAt?.toJson(),
+        'dropoffAt': dropoffAt?.toJson(),
+        'startCode': startCode,
+        'rating': rating,
+        'review': review,
+        'cancelReason': cancelReason,
       };
 
   factory Job.fromJson(Map<String, dynamic> j) {
@@ -201,7 +277,16 @@ class Job {
       workerId: j['workerId'] as String?,
       workerName: j['workerName'] as String? ?? '',
       workerPhone: j['workerPhone'] as String? ?? '',
+      workerPlate: j['workerPlate'] as String? ?? '',
+      workerPhoto: j['workerPhoto'] as String? ?? '',
+      workerRating: (j['workerRating'] as num?)?.toDouble(),
       doneAt: date('doneAt'),
+      pickupAt: pointFromJson(j['pickupAt']),
+      dropoffAt: pointFromJson(j['dropoffAt']),
+      startCode: j['startCode'] as String? ?? '',
+      rating: j['rating'] as int?,
+      review: j['review'] as String? ?? '',
+      cancelReason: j['cancelReason'] as String? ?? '',
     );
   }
 }

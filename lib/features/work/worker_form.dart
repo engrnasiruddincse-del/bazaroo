@@ -2,11 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/commission.dart';
+import '../../core/services/image_picker_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/bn_format.dart';
+import '../../core/widgets/app_image.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/feedback.dart';
 import '../services/services_controller.dart';
+import 'job_widgets.dart';
 import 'worker_profile.dart';
 
 /// Choose delivering, driving, or both.
@@ -24,6 +27,11 @@ class _WorkerFormState extends ConsumerState<WorkerForm> {
   late String? _vehicle = widget.old?.vehicleId;
   late final _plate = TextEditingController(text: widget.old?.plate);
 
+  late String _photo = widget.old?.photo ?? '';
+
+  /// A van has no registration number.
+  bool get _needsPlate => _vehicle != null && _vehicle != 'van';
+
   @override
   void dispose() {
     _plate.dispose();
@@ -35,10 +43,16 @@ class _WorkerFormState extends ConsumerState<WorkerForm> {
       showAppSnack(context, 'কোন কাজ করবেন বেছে নিন', kind: SnackKind.error);
       return;
     }
+    if (_needsPlate && _plate.text.trim().isEmpty) {
+      showAppSnack(context, 'গাড়ির নম্বর দিন, যাত্রী এটি দেখে গাড়ি চিনবেন',
+          kind: SnackKind.error);
+      return;
+    }
     await ref.read(workerProfileProvider.notifier).save(WorkerProfile(
         riderType: _rider,
         vehicleId: _vehicle,
-        plate: _vehicle == null ? '' : _plate.text.trim(),
+        plate: _needsPlate ? _plate.text.trim() : '',
+        photo: _photo,
         online: widget.old?.online ?? true));
     widget.onSaved();
   }
@@ -74,14 +88,35 @@ class _WorkerFormState extends ConsumerState<WorkerForm> {
                 _vehicle == c.id,
                 () => setState(
                     () => _vehicle = _vehicle == c.id ? null : c.id)),
-        if (_vehicle != null) ...[
+        if (_needsPlate) ...[
           const SizedBox(height: 6),
           TextField(
             controller: _plate,
             decoration:
-                const InputDecoration(labelText: 'গাড়ির নম্বর (থাকলে)'),
+                const InputDecoration(
+                    labelText: 'গাড়ির নম্বর',
+                    hintText: 'যেমন: ঢাকা মেট্রো-হ ৩৫-১২৩৪'),
           ),
         ],
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            AppAvatar(url: _photo, size: 64),
+            const SizedBox(width: 12),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => tryJob(context, () async {
+                  final path = await ImagePickerService().pickOne(camera: true);
+                  if (path != null && mounted) setState(() => _photo = path);
+                }),
+                icon: const Icon(Icons.photo_camera_rounded),
+                label: Text(_photo.isEmpty ? 'আপনার ছবি দিন' : 'ছবি বদলান'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text('ছবি থাকলে গ্রাহক আপনাকে সহজে চিনবেন।', style: t.bodySmall),
         const SizedBox(height: 16),
         Text(
             'এটি ডেমো। আসল কাজ শুরুর আগে বাজারু আপনার পরিচয় একবার যাচাই করবে।',

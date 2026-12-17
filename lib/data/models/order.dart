@@ -1,4 +1,7 @@
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'spot.dart';
 
 enum OrderStatus {
   pending,
@@ -101,6 +104,7 @@ class Order {
     required this.history,
     required this.deliveryAddress,
     this.deliveryFee = 0,
+    this.deliveryAt,
     this.note = '',
     this.paymentMethod = 'ক্যাশ অন ডেলিভারি',
   });
@@ -122,6 +126,9 @@ class Order {
   final List<OrderEvent> history;
   final String deliveryAddress;
   final double deliveryFee;
+
+  /// Exact delivery point, when the buyer showed it on the map.
+  final LatLng? deliveryAt;
   final String note;
   final String paymentMethod;
 
@@ -152,6 +159,7 @@ class Order {
         history: history ?? this.history,
         deliveryAddress: deliveryAddress,
         deliveryFee: deliveryFee,
+        deliveryAt: deliveryAt,
         note: note,
         paymentMethod: paymentMethod,
       );
@@ -174,6 +182,7 @@ class Order {
         'history': history.map((e) => e.toJson()).toList(),
         'deliveryAddress': deliveryAddress,
         'deliveryFee': deliveryFee,
+        'deliveryAt': deliveryAt?.toJson(),
         'note': note,
         'paymentMethod': paymentMethod,
       };
@@ -198,6 +207,7 @@ class Order {
             .toList(),
         deliveryAddress: j['deliveryAddress'] as String? ?? '',
         deliveryFee: (j['deliveryFee'] as num?)?.toDouble() ?? 0,
+        deliveryAt: pointFromJson(j['deliveryAt']),
         note: j['note'] as String? ?? '',
         paymentMethod: j['paymentMethod'] as String? ?? 'ক্যাশ অন ডেলিভারি',
       );

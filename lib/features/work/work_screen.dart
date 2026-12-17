@@ -1,13 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/services/map_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/bn_format.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/segmented_tabs.dart';
 import '../../core/widgets/states.dart';
 import '../../data/models/job.dart';
+import '../../data/repositories/repository_providers.dart';
+import '../maps/places.dart';
 import '../products/widgets/product_actions.dart';
 import 'earnings.dart';
 import 'job_widgets.dart';
@@ -38,7 +42,12 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       );
     }
     final jobs = ref.watch(jobsControllerProvider);
-    final open = ref.watch(availableJobsProvider);
+    final here = ref.watch(myPositionProvider);
+    final at = here.asData?.value;
+    double away(Job j) => _kmTo(at, j) ?? double.infinity;
+    // Nearest first; without a position the newest stay on top.
+    final open = ref.watch(availableJobsProvider).toList();
+    if (at != null) open.sort((a, b) => away(a).compareTo(away(b)));
     final mine = ref.watch(myJobsProvider);
     final active = mine.where((j) => j.status.isActive).toList();
     final done = mine.where((j) => j.status == JobStatus.done).toList();
@@ -57,7 +66,10 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: () => ref.refresh(jobsControllerProvider.future),
+        onRefresh: () {
+          ref.invalidate(myPositionProvider);
+          return ref.refresh(jobsControllerProvider.future);
+        },
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -85,6 +97,15 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
               onChanged: (i) => setState(() => _tab = i),
             ),
             const SizedBox(height: 14),
+            if (tab == 0 && me.online && here.hasValue && at == null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: OutlinedButton.icon(
+                  onPressed: () => ref.invalidate(myPositionProvider),
+                  icon: const Icon(Icons.my_location_rounded),
+                  label: const Text('কাছের কাজ দেখতে লোকেশন চালু করুন'),
+                ),
+              ),
             if (jobs.hasError)
               ErrorState(
                   error: jobs.error!,
@@ -109,6 +130,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                 child: _WorkCard(
                   key: ValueKey(j.id),
                   job: j,
+                  kmAway: j.status == JobStatus.open ? _kmTo(at, j) : null,
                   onAccepted: () => setState(() => _tab = 1),
                 ),
               ),
@@ -118,6 +140,10 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     );
   }
 }
+
+double? _kmTo(LatLng? from, Job j) => from == null || j.pickupAt == null
+    ? null
+    : MapService.straightKm(from, j.pickupAt!);
 
 /// Today's income, opening the full account.
 class EarningsCard extends ConsumerWidget {
@@ -156,8 +182,12 @@ class EarningsCard extends ConsumerWidget {
 }
 
 class _WorkCard extends ConsumerStatefulWidget {
-  const _WorkCard({super.key, required this.job, required this.onAccepted});
+  const _WorkCard(
+      {super.key, required this.job, required this.onAccepted, this.kmAway});
   final Job job;
+
+  /// From the worker to the pickup, in a straight line.
+  final double? kmAway;
   final VoidCallback onAccepted;
 
   @override
@@ -172,6 +202,14 @@ class _WorkCardState extends ConsumerState<_WorkCard> {
     await tryJob(context, action);
     if (mounted) setState(() => _busy = false);
   }
+
+  Future<String?> _askCode() => showDialog<String>(
+        context: context,
+        builder: (_) => _CodeDialog(
+            hint: ref.read(appConfigProvider).isDemo
+                ? widget.job.startCode
+                : null),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -202,7 +240,29 @@ class _WorkCardState extends ConsumerState<_WorkCard> {
             ],
           ),
           const SizedBox(height: 8),
+          if (widget.kmAway case final km?) ...[
+            Text('আপনার থেকে ${Bn.distance(km, approximate: true)}',
+                style: t.titleSmall?.copyWith(color: AppColors.info)),
+            const SizedBox(height: 6),
+          ],
           RouteLines(from: j.pickup, to: j.dropoff),
+          if (j.status.isActive)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => tryJob(
+                    context,
+                    () => j.status == JobStatus.accepted
+                        ? openDirections(j.pickup, j.pickupAt)
+                        : openDirections(j.dropoff, j.dropoffAt)),
+                icon: const Icon(Icons.directions_rounded),
+                label: Text(j.status == JobStatus.accepted
+                    ? j.isDelivery
+                        ? 'বিক্রেতার কাছে যাওয়ার পথ'
+                        : 'যাত্রীর কাছে যাওয়ার পথ'
+                    : 'পৌঁছানোর পথ দেখুন'),
+              ),
+            ),
           const SizedBox(height: 8),
           if (!j.isDelivery)
             Text(
@@ -242,6 +302,11 @@ class _WorkCardState extends ConsumerState<_WorkCard> {
                 _ => j.isDelivery ? 'পৌঁছে দিলাম' : 'যাত্রা শেষ',
               },
               onPressed: () => _run(() async {
+                if (j.status == JobStatus.accepted && j.startCode.isNotEmpty) {
+                  final code = await _askCode();
+                  if (code != null) await ctrl.advance(j, code: code);
+                  return;
+                }
                 if (j.status != JobStatus.open) return ctrl.advance(j);
                 await ctrl.accept(j);
                 widget.onAccepted();
@@ -268,6 +333,61 @@ class _WorkCardState extends ConsumerState<_WorkCard> {
               onPressed: () => openDialer(context, name, phone),
               icon: const Icon(Icons.call_rounded),
             ),
+        ],
+      );
+}
+
+/// The driver types the code the passenger reads out.
+class _CodeDialog extends StatefulWidget {
+  const _CodeDialog({this.hint});
+
+  /// Demo only: there is no real passenger to ask.
+  final String? hint;
+
+  @override
+  State<_CodeDialog> createState() => _CodeDialogState();
+}
+
+class _CodeDialogState extends State<_CodeDialog> {
+  final _code = TextEditingController();
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  void _send() =>
+      Navigator.pop(context, Bn.toLatinDigits(_code.text.trim()));
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        scrollable: true,
+        title: const Text('যাত্রীর কোড দিন'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('যাত্রীর ফোনে ৪ সংখ্যার কোড আছে। তাঁকে জিজ্ঞেস করে লিখুন।'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _code,
+              autofocus: true,
+              maxLength: 4,
+              textAlign: TextAlign.center,
+              keyboardType: TextInputType.number,
+              style: Theme.of(context).textTheme.headlineSmall,
+              onSubmitted: (_) => _send(),
+            ),
+            if (widget.hint != null)
+              Text('ডেমো: কোড ${Bn.digits(widget.hint!)}',
+                  style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('পরে')),
+          FilledButton(onPressed: _send, child: const Text('যাত্রা শুরু')),
         ],
       );
 }

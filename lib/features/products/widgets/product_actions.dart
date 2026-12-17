@@ -1,12 +1,14 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/commission.dart';
 import '../../../core/errors/app_failure.dart';
+import '../../../core/services/map_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/bn_format.dart';
 import '../../../core/widgets/app_image.dart';
@@ -14,9 +16,12 @@ import '../../../core/widgets/category_visuals.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/segmented_tabs.dart';
+import '../../../data/models/location_info.dart';
 import '../../../data/models/product.dart';
+import '../../../data/models/spot.dart';
 import '../../authentication/auth_controller.dart';
 import '../../location/location_controller.dart';
+import '../../maps/place_picker.dart';
 import '../../orders/orders_controller.dart';
 
 /// Opens the phone dialer with the number filled in; the user places the call.
@@ -159,12 +164,48 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
     super.dispose();
   }
 
+  /// Where the buyer showed the delivery should go.
+  Spot? _spot;
+
+  LocationInfo? get _area =>
+      ref.read(authControllerProvider)?.location ??
+      ref.read(locationControllerProvider).location;
+
+  /// Distance to the seller, only between two real points.
+  double? get _km {
+    final p = widget.product;
+    if (!p.hasCoordinates || p.isApproximateLocation) return null;
+    final area = _area;
+    final to = _spot?.at ??
+        (area != null && area.isGps && area.hasCoordinates
+            ? LatLng(area.latitude!, area.longitude!)
+            : null);
+    return to == null
+        ? null
+        : MapService.roadGuessKm(LatLng(p.latitude!, p.longitude!), to);
+  }
+
   double get _fee {
     if (_pickup) return 0;
-    final district = ref.read(authControllerProvider)?.location?.district ??
+    final district = _area?.district ??
         ref.read(locationControllerProvider).location?.district;
     return Pricing.deliveryFee(
+        km: _km,
         sameDistrict: district != null && district == widget.product.district);
+  }
+
+  Future<void> _showOnMap() async {
+    final area = _area;
+    final spot = await pickPlace(context,
+        title: 'কোথায় পৌঁছে দেবে?',
+        near: area != null && area.hasCoordinates
+            ? LatLng(area.latitude!, area.longitude!)
+            : null);
+    if (spot == null || !mounted) return;
+    setState(() {
+      _spot = spot;
+      if (_address.text.trim().isEmpty) _address.text = spot.label;
+    });
   }
 
   Future<void> _place() async {
@@ -177,6 +218,7 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
             address: _pickup ? '' : _address.text.trim(),
             note: _note.text.trim(),
             deliveryFee: _fee,
+            deliveryAt: _pickup ? null : _spot?.at,
           );
       if (!mounted) return;
       final router = GoRouter.of(context);
@@ -284,7 +326,7 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
               if (_pickup)
                 Text('বিক্রেতার কাছ থেকে নিজে নিয়ে আসবেন: ${p.sellerName}',
                     style: t.bodyMedium)
-              else
+              else ...[
               TextFormField(
                 controller: _address,
                 maxLines: 2,
@@ -296,6 +338,22 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
                     ? 'ডেলিভারি ঠিকানা দিন'
                     : null,
               ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _showOnMap,
+                  icon: Icon(_spot == null
+                      ? Icons.map_outlined
+                      : Icons.check_circle_rounded),
+                  label: Text(
+                      _spot == null
+                          ? 'ম্যাপে জায়গাটি দেখান'
+                          : 'ম্যাপে: ${_spot!.name}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis),
+                ),
+              ),
+              ],
               const SizedBox(height: 12),
               TextField(
                 controller: _note,
@@ -315,7 +373,11 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
                   children: [
                     _SumRow('পণ্যের দাম', Bn.currency(subtotal)),
                     if (!_pickup)
-                      _SumRow('ডেলিভারি চার্জ', Bn.currency(_fee)),
+                      _SumRow(
+                          _km == null
+                              ? 'ডেলিভারি চার্জ'
+                              : 'ডেলিভারি চার্জ (প্রায় ${Bn.number(_km!)} কিমি)',
+                          Bn.currency(_fee)),
                     const Divider(height: 18),
                     _SumRow('মোট', Bn.currency(subtotal + _fee), bold: true),
                     const SizedBox(height: 6),

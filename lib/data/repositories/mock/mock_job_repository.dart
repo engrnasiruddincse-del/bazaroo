@@ -11,8 +11,14 @@ class MockJobRepository implements JobRepository {
   List<Job> _read() {
     final raw = _storage.getJson(LocalStorage.kJobs);
     if (raw is! List) return seedJobs();
+    final samples = {for (final j in seedJobs()) j.id: j};
     return [
-      for (final e in raw) Job.fromJson(Map<String, dynamic>.from(e as Map)),
+      for (final e in raw)
+        if (Job.fromJson(Map<String, dynamic>.from(e as Map)) case final j)
+          // Samples saved by an older version have no place on the map.
+          j.status == JobStatus.open && j.pickupAt == null
+              ? samples[j.id] ?? j
+              : j,
     ];
   }
 

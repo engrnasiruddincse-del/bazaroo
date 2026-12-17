@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/errors/app_failure.dart';
 import '../../core/utils/bn_format.dart';
 import '../../data/mock_data/mock_jobs.dart';
 import '../../data/models/app_notification.dart';
@@ -10,6 +12,7 @@ import '../../data/repositories/repository_providers.dart';
 import '../authentication/auth_controller.dart';
 import '../notifications/notifications_controller.dart';
 import '../orders/orders_controller.dart';
+import '../products/products_controller.dart';
 import '../services/services_controller.dart';
 import 'earnings.dart';
 import 'worker_profile.dart';
@@ -32,18 +35,29 @@ class JobsController extends AsyncNotifier<List<Job>> {
         await ref.read(bookingsControllerProvider.future),
         ref.read(paidCommissionProvider)));
     final user = ref.read(authControllerProvider);
-    await _update(job.takenBy(
-        id: AppConstants.currentUserId,
-        name: user?.name ?? '',
-        phone: user?.phone ?? ''));
+    final me = ref.read(workerProfileProvider);
+    await _update(job.takenBy((
+      id: AppConstants.currentUserId,
+      name: user?.name ?? '',
+      phone: user?.phone ?? '',
+      plate: job.isDelivery ? '' : me?.plate ?? '',
+      photo: me?.photo ?? '',
+      rating: null,
+    )));
   }
 
   Future<void> release(Job job) => _update(job.released());
 
   /// Moves a taken job one step on. Finishing a delivery finishes the order.
-  Future<void> advance(Job job) async {
+  /// A trip only starts with the passenger's [code].
+  Future<void> advance(Job job, {String? code}) async {
     final next = job.status.next;
     if (next == null || job.status == JobStatus.open) return;
+    if (next == JobStatus.started && job.startCode.isNotEmpty &&
+        code != job.startCode) {
+      throw const AppFailure(
+          'কোডটি মিলছে না। যাত্রীর কাছ থেকে আবার জেনে নিন।');
+    }
     final done = next == JobStatus.done;
     await _update(job.copyWith(
         status: next, doneAt: done ? DateTime.now() : null));
@@ -56,14 +70,16 @@ class JobsController extends AsyncNotifier<List<Job>> {
     }
   }
 
-  Future<void> cancel(Job job) =>
-      _update(job.copyWith(status: JobStatus.cancelled));
+  Future<void> cancel(Job job, {String reason = ''}) => _update(
+      job.copyWith(status: JobStatus.cancelled, cancelReason: reason));
+
+  Future<void> rate(Job job, int stars, String review) =>
+      _update(job.copyWith(rating: stars, review: review), notify: false);
 
   /// Demo only: a made-up worker takes the job or does the next step.
   Future<void> demoStep(Job job) => job.status == JobStatus.open
-      ? _update(job.takenBy(
-          id: demoWorker.id, name: demoWorker.name, phone: demoWorker.phone))
-      : advance(job);
+      ? _update(job.takenBy(demoWorkerFor(job)))
+      : advance(job, code: job.startCode);
 
   /// Keeps the delivery in step with its order.
   Future<void> orderChanged(Order order) async {
@@ -71,6 +87,7 @@ class JobsController extends AsyncNotifier<List<Job>> {
     final job = (await future).where((j) => j.orderId == order.id).firstOrNull;
     if (order.status == OrderStatus.readyForPickup && job == null) {
       final user = ref.read(authControllerProvider);
+      final goods = ref.read(productByIdProvider(order.productId));
       await create(Job(
         id: 'j${DateTime.now().microsecondsSinceEpoch}',
         kind: JobKind.delivery,
@@ -80,6 +97,12 @@ class JobsController extends AsyncNotifier<List<Job>> {
             ? user!.address
             : order.sellerName,
         dropoff: order.deliveryAddress,
+        pickupAt: goods != null &&
+                goods.hasCoordinates &&
+                !goods.isApproximateLocation
+            ? LatLng(goods.latitude!, goods.longitude!)
+            : null,
+        dropoffAt: order.deliveryAt,
         price: order.deliveryFee,
         goodsPrice: order.subtotal,
         orderId: order.id,
@@ -100,13 +123,14 @@ class JobsController extends AsyncNotifier<List<Job>> {
     }
   }
 
-  Future<void> _update(Job job) async {
+  Future<void> _update(Job job, {bool notify = true}) async {
     final saved = await ref.read(jobRepositoryProvider).updateJob(job);
     state = AsyncData([
       for (final j in state.asData?.value ?? const <Job>[])
         j.id == saved.id ? saved : j,
     ]);
-    if (saved.customerId != AppConstants.currentUserId ||
+    if (!notify ||
+        saved.customerId != AppConstants.currentUserId ||
         saved.status == JobStatus.cancelled) {
       return;
     }

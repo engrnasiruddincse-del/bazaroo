@@ -29,6 +29,7 @@ class LocalStorage {
   static const kFollowedAuthors = 'followed_authors';
   static const kJobs = 'jobs';
   static const kWorkerProfile = 'worker_profile';
+  static const kSavedPlaces = 'saved_places';
   static const kCommissionPaid = 'commission_paid';
   static const kSellerMode = 'seller_mode';
   static const kReadOrders = 'read_orders_aloud';

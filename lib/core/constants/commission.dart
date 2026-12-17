@@ -22,8 +22,18 @@ class Pricing {
   static const nearDelivery = 80.0;
   static const farDelivery = 150.0;
 
-  static double deliveryFee({required bool sameDistrict}) =>
-      sameDistrict ? nearDelivery : farDelivery;
+  /// [nearDelivery] covers this far; each further km costs [deliveryPerKm], up
+  /// to [farDelivery].
+  static const nearKm = 5.0;
+  static const deliveryPerKm = 10.0;
+
+  /// By road distance when it is known, otherwise by district.
+  static double deliveryFee({double? km, required bool sameDistrict}) {
+    if (km == null) return sameDistrict ? nearDelivery : farDelivery;
+    final extra = km <= nearKm ? 0 : (km - nearKm) * deliveryPerKm;
+    return (((nearDelivery + extra) / 10).round() * 10.0)
+        .clamp(nearDelivery, farDelivery);
+  }
 
   /// Cash jobs leave Bazaroo's share with the worker. At this much unpaid,
   /// no new work can be taken until it is settled.

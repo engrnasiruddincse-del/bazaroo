@@ -29,6 +29,13 @@ class Bn {
     return out;
   }
 
+  /// ড়, ঢ় and য় can each be stored in two ways that look the same. Keyboards
+  /// and map data differ, so bring text to one form before comparing.
+  static String normalize(String s) => s
+      .replaceAll('\u09A1\u09BC', '\u09DC')
+      .replaceAll('\u09A2\u09BC', '\u09DD')
+      .replaceAll('\u09AF\u09BC', '\u09DF');
+
   static double? parseNumber(String input) =>
       double.tryParse(toLatinDigits(input.trim()).replaceAll(',', ''));
 

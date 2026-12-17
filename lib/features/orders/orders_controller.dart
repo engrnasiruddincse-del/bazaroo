@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/constants/commission.dart';
@@ -27,6 +28,7 @@ class OrdersController extends AsyncNotifier<List<Order>> {
     required String address,
     required String note,
     required double deliveryFee,
+    LatLng? deliveryAt,
   }) async {
     final user = ref.read(authControllerProvider);
     final now = DateTime.now();
@@ -48,6 +50,7 @@ class OrdersController extends AsyncNotifier<List<Order>> {
       history: [OrderEvent(OrderStatus.pending, now)],
       deliveryAddress: address,
       deliveryFee: deliveryFee,
+      deliveryAt: deliveryAt,
       note: note,
     );
     final saved = await _repo.placeOrder(order);
