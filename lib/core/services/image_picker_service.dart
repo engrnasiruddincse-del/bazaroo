@@ -39,10 +39,12 @@ class ImagePickerService {
     }
   }
 
-  Future<String?> pickOne({bool camera = false}) async {
+  /// [front] opens the selfie camera.
+  Future<String?> pickOne({bool camera = false, bool front = false}) async {
     try {
       final f = await _picker.pickImage(
         source: camera ? ImageSource.camera : ImageSource.gallery,
+        preferredCameraDevice: front ? CameraDevice.front : CameraDevice.rear,
         imageQuality: 75,
         maxWidth: 1600,
       );

@@ -7,14 +7,18 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/errors/app_failure.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/bn_format.dart';
+import '../../../core/widgets/app_image.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/feedback.dart';
+import '../../../core/widgets/photo_viewer.dart';
 import '../../../core/widgets/states.dart';
 import '../../../data/models/service.dart';
+import '../../../data/models/verification.dart';
 import '../../authentication/auth_controller.dart';
 import '../../authentication/require_login.dart';
 import '../../chat/chat_controller.dart';
 import '../../products/widgets/product_actions.dart';
+import '../../verify/verification_controller.dart';
 import '../services_controller.dart';
 import '../widgets/business_card.dart';
 
@@ -96,26 +100,29 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
     if (mounted) context.push('/chat/${conv.id}');
   }
 
-  Future<void> _checkout(Business b) async {
+  Future<void> _checkout(Business b, {bool quote = false}) async {
     if (!requireLogin(context, ref)) return;
     final lines = [
-      for (final o in b.offerings)
-        if (_cart[o.id] case final q?)
-          BookingLine(name: o.name, price: o.price, quantity: q, unit: o.unit),
+      if (!quote)
+        for (final o in b.offerings)
+          if (_cart[o.id] case final q?)
+            BookingLine(name: o.name, price: o.price, quantity: q, unit: o.unit),
     ];
     final done = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => _CheckoutSheet(business: b, lines: lines),
+      builder: (_) => _CheckoutSheet(business: b, lines: lines, quote: quote),
     );
     if (done != true || !mounted) return;
-    setState(_cart.clear);
+    if (!quote) setState(_cart.clear);
     showAppSnack(
         context,
-        b.isShop
-            ? 'অর্ডার দোকানে পাঠানো হয়েছে'
-            : 'বুকিংয়ের অনুরোধ পাঠানো হয়েছে',
+        quote
+            ? 'অনুরোধ পাঠানো হয়েছে। দেখে দাম পাঠালে জানিয়ে দেব।'
+            : b.isShop
+                ? 'অর্ডার দোকানে পাঠানো হয়েছে'
+                : 'বুকিংয়ের অনুরোধ পাঠানো হয়েছে',
         kind: SnackKind.success);
     context.push('/bookings');
   }
@@ -140,7 +147,22 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
         .fold<double>(0, (s, o) => s + o.price * (_cart[o.id] ?? 0));
 
     return Scaffold(
-      appBar: AppBar(title: Text(b.name)),
+      appBar: AppBar(
+        title: Text(b.name),
+        actions: [
+          if (!mine)
+            IconButton(
+              tooltip: 'অভিযোগ করুন',
+              icon: const Icon(Icons.flag_outlined),
+              onPressed: () => showReportSheet(context,
+                  title: 'অভিযোগ করুন',
+                  name: b.name,
+                  reasons: AppConstants.businessReportReasons,
+                  targetType: 'business',
+                  targetId: b.id),
+            ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -199,7 +221,10 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
                     ),
                   ],
                 ),
-                if (b.teamSize > 0 || b.needsMeals || b.leadDays > 0) ...[
+                if (b.teamSize > 0 ||
+                    b.needsMeals ||
+                    b.leadDays > 0 ||
+                    b.materials != Materials.unsaid) ...[
                   const SizedBox(height: 10),
                   if (b.teamSize > 0)
                     _info(Icons.groups_rounded,
@@ -210,6 +235,8 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
                   if (b.leadDays > 0)
                     _info(Icons.timer_outlined,
                         '${Bn.digits(b.leadDays)} দিন আগে অর্ডার দিতে হয়'),
+                  if (b.materials != Materials.unsaid)
+                    _info(Icons.construction_rounded, b.materials.forCustomer),
                 ],
                 if (b.about.isNotEmpty) ...[
                   const SizedBox(height: 12),
@@ -236,6 +263,53 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
               ],
             ),
           ),
+          if (b.photos.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            Text('আগের কাজের ছবি', style: t.titleLarge),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 110,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: b.photos.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (_, i) => Semantics(
+                  button: true,
+                  label: 'কাজের ছবি ${Bn.digits(i + 1)}',
+                  child: GestureDetector(
+                    onTap: () => showPhoto(context, b.photos[i]),
+                    child: AppImage(b.photos[i],
+                        width: 110,
+                        height: 110,
+                        borderRadius: BorderRadius.circular(Radii.md),
+                        fallbackEmoji: '🖼️'),
+                  ),
+                ),
+              ),
+            ),
+          ],
+          if (mine && !b.isVerified) _VerifyCard(),
+          if (!mine && b.isOpen && b.quoteVisit) ...[
+            const SizedBox(height: 18),
+            SurfaceCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('ঠিক দাম জানতে চান?', style: t.titleMedium),
+                  const SizedBox(height: 4),
+                  Text(
+                      'কাজের জায়গা দেখে, মেপে দাম পাঠাবেন। দাম পছন্দ হলে তবেই কাজ শুরু।',
+                      style: t.bodyMedium),
+                  const SizedBox(height: 10),
+                  FilledButton.icon(
+                    onPressed: () => _checkout(b, quote: true),
+                    icon: const Icon(Icons.straighten_rounded),
+                    label: const Text('এসে দেখে দাম বলুন'),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 18),
           Text(b.isShop ? 'পণ্যের তালিকা' : 'সেবা ও খরচ',
               style: t.titleLarge),
@@ -379,9 +453,13 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
 }
 
 class _CheckoutSheet extends ConsumerStatefulWidget {
-  const _CheckoutSheet({required this.business, required this.lines});
+  const _CheckoutSheet(
+      {required this.business, required this.lines, this.quote = false});
   final Business business;
   final List<BookingLine> lines;
+
+  /// Asks the worker to come, see the job and say a price.
+  final bool quote;
 
   @override
   ConsumerState<_CheckoutSheet> createState() => _CheckoutSheetState();
@@ -400,7 +478,12 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
       text: ref.read(authControllerProvider)?.address ?? '');
   final _note = TextEditingController();
   late final _category = ref.read(serviceCategoryByIdProvider(b.categoryId));
-  late final _byDay = _category?.byDay ?? false;
+  late final _byDay = (_category?.byDay ?? false) && !widget.quote;
+  late final _building = _category?.building ?? false;
+  late Materials _materials = switch (b.materials) {
+    Materials.either => Materials.unsaid,
+    final m => m,
+  };
 
   /// Shops deliver as soon as they can, unless they make it to order.
   late final _asksDay =
@@ -466,6 +549,11 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
 
   Future<void> _send() async {
     if (!_form.currentState!.validate()) return;
+    if (b.materials == Materials.either && _materials == Materials.unsaid) {
+      showAppSnack(context, 'মালামাল কে কিনবেন, বেছে নিন',
+          kind: SnackKind.error);
+      return;
+    }
     setState(() => _sending = true);
     final user = ref.read(authControllerProvider);
     final now = DateTime.now();
@@ -481,7 +569,9 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
             customerName: user?.name ?? 'আপনি',
             customerPhone: user?.phone ?? '',
             lines: _lines,
-            needsMeals: b.needsMeals,
+            needsMeals: b.needsMeals && !widget.quote,
+            materials: _materials,
+            quote: widget.quote,
             address: _needsAddress ? _address.text.trim() : b.locationLabel,
             createdAt: now,
             scheduledAt: _asksDay
@@ -511,16 +601,49 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(b.isShop ? 'অর্ডার নিশ্চিত করুন' : 'বুকিং নিশ্চিত করুন',
+              Text(
+                  widget.quote
+                      ? 'এসে দেখে দাম বলার অনুরোধ'
+                      : b.isShop
+                          ? 'অর্ডার নিশ্চিত করুন'
+                          : 'বুকিং নিশ্চিত করুন',
                   style: t.titleLarge),
               Text(b.name, style: t.bodySmall),
               const SizedBox(height: 12),
-              for (final l in _lines)
-                _row('${l.name} × ${l.amount}',
-                    Bn.currency(l.total)),
-              if (_fee > 0) _row('ডেলিভারি চার্জ', Bn.currency(_fee)),
-              const Divider(height: 18),
-              _row('মোট', Bn.currency(subtotal + _fee), bold: true),
+              if (widget.quote)
+                Text(
+                    'মিস্ত্রি এসে কাজ দেখবেন, তারপর মোট দাম আর কত দিন লাগবে জানাবেন। আপনি রাজি হলে তবেই কাজ শুরু হবে।',
+                    style: t.bodyMedium)
+              else ...[
+                for (final l in _lines)
+                  _row('${l.name} × ${l.amount}', Bn.currency(l.total)),
+                if (_fee > 0) _row('ডেলিভারি চার্জ', Bn.currency(_fee)),
+                const Divider(height: 18),
+                _row('মোট', Bn.currency(subtotal + _fee), bold: true),
+              ],
+              if (b.materials == Materials.either) ...[
+                const SizedBox(height: 14),
+                Text('মালামাল কে কিনবেন?', style: t.titleSmall),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final (m, label) in const [
+                      (Materials.labourOnly, 'আমি কিনব, শুধু মজুরি'),
+                      (Materials.withMaterials, 'মিস্ত্রি কিনবেন'),
+                    ])
+                      ChoiceChip(
+                        label: Text(label),
+                        selected: _materials == m,
+                        onSelected: (_) => setState(() => _materials = m),
+                      ),
+                  ],
+                ),
+              ] else if (_materials != Materials.unsaid) ...[
+                const SizedBox(height: 8),
+                Text(b.materials.forCustomer, style: t.bodyMedium),
+              ],
               if (_hiresWorkers) ...[
                 const SizedBox(height: 14),
                 Row(
@@ -544,11 +667,16 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
                   ],
                 ),
               ],
-              if (b.needsMeals)
+              if (b.needsMeals && !widget.quote)
                 Text('কাজের লোকের খাবার আপনাকে দিতে হবে।', style: t.bodyMedium),
               if (_asksDay) ...[
                 const SizedBox(height: 14),
-                Text(_hiresWorkers ? 'কবে থেকে?' : 'কবে দরকার?',
+                Text(
+                    widget.quote
+                        ? 'কবে দেখতে আসবেন?'
+                        : _hiresWorkers
+                            ? 'কবে থেকে?'
+                            : 'কবে দরকার?',
                     style: t.titleSmall),
                 const SizedBox(height: 6),
                 Wrap(
@@ -595,7 +723,7 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
                   controller: _address,
                   maxLines: 2,
                   decoration: InputDecoration(
-                    labelText: _byDay ? 'কাজের জায়গা' : 'আপনার ঠিকানা',
+                    labelText: _byDay || _building ? 'কাজের জায়গা' : 'আপনার ঠিকানা',
                     prefixIcon: const Icon(Icons.home_outlined),
                   ),
                   validator: (v) => (v == null || v.trim().isEmpty)
@@ -610,7 +738,9 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
                 controller: _note,
                 maxLines: 2,
                 decoration: InputDecoration(
-                  labelText: _byDay
+                  labelText: _building
+                      ? 'কী কাজ, কত বড় (যেমন: ৩ রুম রং)'
+                      : _byDay
                       ? 'জমি কতটুকু, কী কাজ (ঐচ্ছিক)'
                       : _category?.toOrder ?? false
                           ? 'কেমন চাই, কী লেখা হবে (ঐচ্ছিক)'
@@ -624,7 +754,9 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
               Text(
                   b.isShop
                       ? 'পণ্য হাতে পেয়ে নগদ টাকা দেবেন।'
-                      : 'কাজ শেষে নগদ টাকা দেবেন।',
+                      : _building
+                          ? 'বড় কাজে সব টাকা আগে দেবেন না। কাজ যত এগোবে, ধাপে ধাপে দিন।'
+                          : 'কাজ শেষে নগদ টাকা দেবেন।',
                   style: t.bodySmall),
               const SizedBox(height: 14),
               AppButton(
@@ -650,6 +782,45 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
           Expanded(child: Text(label, style: style)),
           Text(value, style: style),
         ],
+      ),
+    );
+  }
+}
+
+/// Asks an owner who is not checked yet to send the NID.
+class _VerifyCard extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status =
+        ref.watch(verificationControllerProvider).asData?.value.status;
+    final pending = status == VerifyStatus.pending;
+    final t = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 18),
+      child: SurfaceCard(
+        onTap: () => context.push('/verify'),
+        child: Row(
+          children: [
+            Icon(pending ? Icons.hourglass_top_rounded : Icons.verified_user_outlined,
+                color: pending ? AppColors.warning : AppColors.info, size: 32),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(pending ? 'যাচাই চলছে' : 'পরিচয় যাচাই করুন',
+                      style: t.titleSmall),
+                  Text(
+                      pending
+                          ? 'হয়ে গেলে "যাচাই করা" চিহ্ন দেখা যাবে'
+                          : 'এনআইডি দিলে "যাচাই করা" চিহ্ন পাবেন, গ্রাহক বেশি ভরসা করবেন',
+                      style: t.bodySmall),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded),
+          ],
+        ),
       ),
     );
   }

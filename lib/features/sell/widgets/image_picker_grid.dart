@@ -14,6 +14,7 @@ class ImagePickerGrid extends StatelessWidget {
     required this.onAddCamera,
     required this.onRemove,
     this.max = AppConstants.maxPhotos,
+    this.hasCover = true,
   });
 
   final List<String> images;
@@ -21,6 +22,9 @@ class ImagePickerGrid extends StatelessWidget {
   final VoidCallback onAddCamera;
   final ValueChanged<int> onRemove;
   final int max;
+
+  /// The first photo is shown as the cover; false for a plain gallery.
+  final bool hasCover;
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +52,7 @@ class ImagePickerGrid extends StatelessWidget {
               for (var i = 0; i < images.length; i++) ...[
                 _Preview(
                   path: images[i],
-                  isCover: i == 0 && max > 1,
+                  isCover: hasCover && i == 0 && max > 1,
                   onRemove: () => onRemove(i),
                 ),
                 const SizedBox(width: 10),
@@ -60,7 +64,7 @@ class ImagePickerGrid extends StatelessWidget {
         Text(
           max == 1
               ? 'একটি ছবি দেওয়া যাবে'
-              : 'সর্বোচ্চ ${Bn.digits(max)}টি ছবি • প্রথম ছবিটি প্রচ্ছদ হিসেবে দেখাবে '
+              : 'সর্বোচ্চ ${Bn.digits(max)}টি ছবি${hasCover ? ' • প্রথম ছবিটি প্রচ্ছদ হিসেবে দেখাবে' : ''} '
                   '(${Bn.digits(images.length)}/${Bn.digits(max)})',
           style: Theme.of(context).textTheme.bodySmall,
         ),

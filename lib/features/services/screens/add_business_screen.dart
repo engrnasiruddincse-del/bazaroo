@@ -74,6 +74,7 @@ class AddBusinessScreen extends ConsumerStatefulWidget {
 }
 
 class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
+  static const _maxWorkPhotos = 6;
   final _form = GlobalKey<FormState>();
   late final _old = widget.business;
   late final _name = TextEditingController(text: _old?.name);
@@ -98,6 +99,11 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
   late List<String> _photos = [
     if (_old != null && _old.photo.isNotEmpty) _old.photo,
   ];
+  late List<String> _workPhotos = [...?_old?.photos];
+  late Materials _materials = _old?.materials ?? Materials.unsaid;
+
+  /// Null until the owner chooses: then building work defaults to yes.
+  late bool? _quoteVisit = _old?.quoteVisit;
 
   /// Chosen here; otherwise the saved place, or the app's place when new.
   LocationInfo? _place;
@@ -150,6 +156,9 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
       teamSize: cat.byDay ? Bn.parseNumber(_team.text)?.toInt() ?? 0 : 0,
       needsMeals: cat.byDay && _needsMeals,
       leadDays: cat.toOrder ? _leadDays : 0,
+      photos: cat.kind == BusinessKind.service ? _workPhotos : const [],
+      materials: cat.building ? _materials : Materials.unsaid,
+      quoteVisit: cat.building && (_quoteVisit ?? true),
       isOpen: old?.isOpen ?? true,
       rating: old?.rating ?? 0,
       reviewCount: old?.reviewCount ?? 0,
@@ -188,6 +197,24 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
       final path =
           await ref.read(imagePickerServiceProvider).pickOne(camera: camera);
       if (path != null && mounted) setState(() => _photos = [path]);
+    } catch (e) {
+      if (mounted) {
+        showAppSnack(context, ErrorMapper.toBangla(e), kind: SnackKind.error);
+      }
+    }
+  }
+
+  Future<void> _addWorkPhotos({required bool camera}) async {
+    final room = _maxWorkPhotos - _workPhotos.length;
+    if (room <= 0) return;
+    try {
+      final picker = ref.read(imagePickerServiceProvider);
+      final picked = camera
+          ? [?await picker.pickOne(camera: true)]
+          : await picker.pickFromGallery(limit: room);
+      if (picked.isNotEmpty && mounted) {
+        setState(() => _workPhotos = [..._workPhotos, ...picked.take(room)]);
+      }
     } catch (e) {
       if (mounted) {
         showAppSnack(context, ErrorMapper.toBangla(e), kind: SnackKind.error);
@@ -369,6 +396,35 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
                       : Validators.positiveNumber(v, 'সংখ্যা'),
                 ),
               ],
+              if (cat?.building ?? false) ...[
+                gap,
+                Text('মালামাল কে কিনবেন?', style: t.titleSmall),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final (m, label) in const [
+                      (Materials.labourOnly, 'শুধু মজুরি নিই'),
+                      (Materials.withMaterials, 'মালামাল সহ করি'),
+                      (Materials.either, 'দুইভাবেই করি'),
+                    ])
+                      ChoiceChip(
+                        label: Text(label),
+                        selected: _materials == m,
+                        onSelected: (_) => setState(() => _materials = m),
+                      ),
+                  ],
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _quoteVisit ?? true,
+                  onChanged: (v) => setState(() => _quoteVisit = v),
+                  title: const Text('কাজ দেখে দাম বলি'),
+                  subtitle: const Text(
+                      'গ্রাহক "দেখে দাম বলুন" চাপলে আপনি গিয়ে মেপে দাম পাঠাবেন'),
+                ),
+              ],
               if (cat?.toOrder ?? false) ...[
                 gap,
                 Text('কত দিন আগে অর্ডার দিতে হবে?', style: t.titleSmall),
@@ -384,6 +440,22 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
                         onSelected: (_) => setState(() => _leadDays = d),
                       ),
                   ],
+                ),
+              ],
+              if (cat != null && !isShop) ...[
+                const SizedBox(height: 18),
+                Text('আগের কাজের ছবি (ঐচ্ছিক)', style: t.titleMedium),
+                Text('ভালো কাজের ছবি দেখলে গ্রাহক বেশি ভরসা পান',
+                    style: t.bodySmall),
+                const SizedBox(height: 8),
+                ImagePickerGrid(
+                  images: _workPhotos,
+                  max: _maxWorkPhotos,
+                  hasCover: false,
+                  onAddCamera: () => _addWorkPhotos(camera: true),
+                  onAddGallery: () => _addWorkPhotos(camera: false),
+                  onRemove: (i) => setState(
+                      () => _workPhotos = [..._workPhotos]..removeAt(i)),
                 ),
               ],
               const SizedBox(height: 18),

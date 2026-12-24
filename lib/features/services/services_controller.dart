@@ -120,6 +120,11 @@ class BookingsController extends AsyncNotifier<List<Booking>> {
 
   Future<void> setStatus(Booking booking, BookingStatus status,
       {String? cancelReason}) async {
+    if (status == BookingStatus.inProgress &&
+        booking.quote &&
+        !booking.quoteAgreed) {
+      throw const AppFailure('গ্রাহক দামে রাজি হলে তারপর কাজ শুরু করুন');
+    }
     if (status == BookingStatus.accepted &&
         booking.kind == BusinessKind.service &&
         booking.businessOwnerId == AppConstants.currentUserId) {
@@ -134,6 +139,30 @@ class BookingsController extends AsyncNotifier<List<Booking>> {
         doneAt: status == BookingStatus.done ? DateTime.now() : null));
     await _notify('${booking.businessName}: ${status.label(booking.kind)}',
         'বুকিংয়ের অবস্থা পরিবর্তন হয়েছে।');
+  }
+
+  /// The worker saw the job and says what it will cost.
+  Future<void> sendQuote(Booking booking,
+      {required double amount, required int days, String note = ''}) async {
+    if (amount <= 0) throw const AppFailure('সঠিক দাম লিখুন');
+    await _update(booking.copyWith(
+        quoteAmount: amount, quoteDays: days, quoteNote: note.trim()));
+    await _notify('${booking.businessName} দাম পাঠিয়েছে',
+        '${Bn.currency(amount)}${days > 0 ? ', ${Bn.digits(days)} দিনে' : ''}। রাজি হলে কাজ শুরু হবে।');
+  }
+
+  /// The customer takes the price: it becomes the booking's one line.
+  Future<void> agreeQuote(Booking booking) async {
+    final amount = booking.quoteAmount;
+    if (amount == null) throw const AppFailure('এখনো দাম পাঠানো হয়নি');
+    await _update(booking.copyWith(quoteAgreed: true, lines: [
+      BookingLine(
+          name: booking.quoteNote.isEmpty ? 'চুক্তির কাজ' : booking.quoteNote,
+          price: amount,
+          quantity: 1),
+    ]));
+    await _notify('${booking.customerName} দামে রাজি হয়েছেন',
+        '${booking.businessName} • ${Bn.currency(amount)}');
   }
 
   Future<void> rate(Booking booking, int stars) =>

@@ -351,7 +351,9 @@ class _DetailsViewState extends ConsumerState<_DetailsView> {
               child: Center(
                 child: TextButton.icon(
                   onPressed: () => showReportSheet(context,
-                      title: 'পণ্যটি রিপোর্ট করুন', name: p.name),
+                      title: 'পণ্যটি রিপোর্ট করুন',
+                      name: p.name,
+                      targetId: p.id),
                   icon: const Icon(Icons.flag_outlined, color: AppColors.error),
                   label: const Text('পণ্যটি রিপোর্ট করুন',
                       style: TextStyle(color: AppColors.error)),

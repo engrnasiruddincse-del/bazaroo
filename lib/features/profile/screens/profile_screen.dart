@@ -164,6 +164,8 @@ class ProfileScreen extends ConsumerWidget {
                     () => context.push('/dashboard')),
                 _Item(Icons.add_business_outlined, 'আমার দোকান ও সেবা',
                     () => context.push('/my-businesses')),
+                _Item(Icons.verified_user_outlined, 'পরিচয় যাচাই (এনআইডি)',
+                    () => context.push('/verify')),
                 _Item(Icons.family_restroom_rounded, 'পরিবারের সাহায্যকারী',
                     () => context.push('/helpers')),
               ]),

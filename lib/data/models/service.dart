@@ -16,6 +16,7 @@ class ServiceCategory {
     this.kind = BusinessKind.service,
     this.byDay = false,
     this.toOrder = false,
+    this.building = false,
     this.examples = const [],
   });
 
@@ -31,6 +32,10 @@ class ServiceCategory {
   /// Made after it is ordered, so the customer says which day it is for.
   final bool toOrder;
 
+  /// Building and repair work on a house: priced after seeing the job, with
+  /// or without materials.
+  final bool building;
+
   /// What people in this line usually offer: name and unit. The owner only
   /// has to add a price.
   final List<(String, String)> examples;
@@ -43,11 +48,39 @@ class ServiceCategory {
         kind: j['kind'] == 'shop' ? BusinessKind.shop : BusinessKind.service,
         byDay: j['byDay'] as bool? ?? false,
         toOrder: j['toOrder'] as bool? ?? false,
+        building: j['building'] as bool? ?? false,
         examples: [
           for (final e in j['examples'] as List? ?? const [])
             ((e as Map)['name'] as String, e['unit'] as String? ?? ''),
         ],
       );
+}
+
+/// Who buys the bricks, paint or tiles for building work.
+enum Materials {
+  unsaid,
+  labourOnly,
+  withMaterials,
+  either;
+
+  /// For the customer reading a business page.
+  String get forCustomer => switch (this) {
+        Materials.unsaid => '',
+        Materials.labourOnly => 'শুধু মজুরি নেন, মালামাল আপনি কিনবেন',
+        Materials.withMaterials => 'মালামাল সহ কাজ করেন',
+        Materials.either => 'মালামাল সহ বা শুধু মজুরি, দুইভাবেই করেন',
+      };
+
+  /// On a booking.
+  String get label => switch (this) {
+        Materials.labourOnly => 'শুধু মজুরি, মালামাল গ্রাহক কিনবেন',
+        Materials.withMaterials => 'মালামাল সহ',
+        _ => '',
+      };
+
+  static Materials parse(Object? name) =>
+      Materials.values.where((m) => m.name == name).firstOrNull ??
+      Materials.unsaid;
 }
 
 /// One priced line: a service ("এসি ওয়াশ") or a shop item ("মিনিকেট চাল").
@@ -105,6 +138,9 @@ class Business {
     this.teamSize = 0,
     this.needsMeals = false,
     this.leadDays = 0,
+    this.photos = const [],
+    this.materials = Materials.unsaid,
+    this.quoteVisit = false,
   });
 
   final String id;
@@ -141,6 +177,14 @@ class Business {
   /// Days needed to make an order.
   final int leadDays;
 
+  /// Photos of earlier work, so customers can judge the hand.
+  final List<String> photos;
+
+  final Materials materials;
+
+  /// Comes to see the job and then says a price.
+  final bool quoteVisit;
+
   Business withOpen(bool open) =>
       Business.fromJson({...toJson(), 'isOpen': open});
 
@@ -175,6 +219,9 @@ class Business {
         'teamSize': teamSize,
         'needsMeals': needsMeals,
         'leadDays': leadDays,
+        'photos': photos,
+        'materials': materials.name,
+        'quoteVisit': quoteVisit,
       };
 
   factory Business.fromJson(Map<String, dynamic> j) => Business(
@@ -203,6 +250,9 @@ class Business {
         teamSize: j['teamSize'] as int? ?? 0,
         needsMeals: j['needsMeals'] as bool? ?? false,
         leadDays: j['leadDays'] as int? ?? 0,
+        photos: [for (final p in j['photos'] as List? ?? const []) p as String],
+        materials: Materials.parse(j['materials']),
+        quoteVisit: j['quoteVisit'] as bool? ?? false,
       );
 }
 
@@ -305,6 +355,12 @@ class Booking {
     this.doneAt,
     this.cancelReason = '',
     this.needsMeals = false,
+    this.materials = Materials.unsaid,
+    this.quote = false,
+    this.quoteAmount,
+    this.quoteDays = 0,
+    this.quoteNote = '',
+    this.quoteAgreed = false,
   });
 
   final String id;
@@ -331,6 +387,26 @@ class Booking {
   /// Agreed when booking: the customer feeds the workers.
   final bool needsMeals;
 
+  /// Who buys the materials, for building work.
+  final Materials materials;
+
+  /// The customer asked the worker to see the job and say a price.
+  final bool quote;
+
+  /// The price the worker said after seeing the job.
+  final double? quoteAmount;
+  final int quoteDays;
+  final String quoteNote;
+
+  /// The customer took the price; the work can start.
+  final bool quoteAgreed;
+
+  /// A price was sent and the customer has not answered.
+  bool get awaitsAnswer => quote && quoteAmount != null && !quoteAgreed;
+
+  /// Seen, but no price sent yet.
+  bool get awaitsQuote => quote && quoteAmount == null;
+
   double get subtotal => lines.fold(0, (s, l) => s + l.total);
   double get total => subtotal + deliveryFee;
 
@@ -338,7 +414,12 @@ class Booking {
           {BookingStatus? status,
           int? rating,
           DateTime? doneAt,
-          String? cancelReason}) =>
+          String? cancelReason,
+          List<BookingLine>? lines,
+          double? quoteAmount,
+          int? quoteDays,
+          String? quoteNote,
+          bool? quoteAgreed}) =>
       Booking(
         id: id,
         businessId: businessId,
@@ -348,7 +429,7 @@ class Booking {
         customerId: customerId,
         customerName: customerName,
         customerPhone: customerPhone,
-        lines: lines,
+        lines: lines ?? this.lines,
         address: address,
         createdAt: createdAt,
         status: status ?? this.status,
@@ -359,6 +440,12 @@ class Booking {
         doneAt: doneAt ?? this.doneAt,
         cancelReason: cancelReason ?? this.cancelReason,
         needsMeals: needsMeals,
+        materials: materials,
+        quote: quote,
+        quoteAmount: quoteAmount ?? this.quoteAmount,
+        quoteDays: quoteDays ?? this.quoteDays,
+        quoteNote: quoteNote ?? this.quoteNote,
+        quoteAgreed: quoteAgreed ?? this.quoteAgreed,
       );
 
   Map<String, dynamic> toJson() => {
@@ -381,6 +468,12 @@ class Booking {
         'doneAt': doneAt?.toIso8601String(),
         'cancelReason': cancelReason,
         'needsMeals': needsMeals,
+        'materials': materials.name,
+        'quote': quote,
+        'quoteAmount': quoteAmount,
+        'quoteDays': quoteDays,
+        'quoteNote': quoteNote,
+        'quoteAgreed': quoteAgreed,
       };
 
   factory Booking.fromJson(Map<String, dynamic> j) => Booking(
@@ -410,5 +503,11 @@ class Booking {
             : DateTime.parse(j['doneAt'] as String),
         cancelReason: j['cancelReason'] as String? ?? '',
         needsMeals: j['needsMeals'] as bool? ?? false,
+        materials: Materials.parse(j['materials']),
+        quote: j['quote'] as bool? ?? false,
+        quoteAmount: (j['quoteAmount'] as num?)?.toDouble(),
+        quoteDays: j['quoteDays'] as int? ?? 0,
+        quoteNote: j['quoteNote'] as String? ?? '',
+        quoteAgreed: j['quoteAgreed'] as bool? ?? false,
       );
 }

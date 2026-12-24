@@ -45,6 +45,8 @@ class LocalStorage {
   static const kGuest = 'browsing_as_guest';
   static const kHiddenPosts = 'hidden_posts';
   static const kHomeLayoutGrid = 'listing_grid';
+  static const kVerification = 'verification';
+  static const kReports = 'reports';
 
   bool getBool(String key, {bool fallback = false}) =>
       _prefs.getBool(key) ?? fallback;

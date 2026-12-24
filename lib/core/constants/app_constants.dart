@@ -7,7 +7,7 @@ class AppConstants {
   static const taglineBn = 'আপনার পণ্য, সবার বাজার।';
   static const taglineEn = 'Buy Local. Sell Anywhere.';
   /// Same as `version` in pubspec.yaml; a test keeps the two equal.
-  static const appVersion = '1.11.0';
+  static const appVersion = '1.12.0';
 
   /// Where friends get the app.
   static const downloadLink =
@@ -39,6 +39,15 @@ class AppConstants {
     'অগ্রিম টাকা চাইছেন',
     'গালাগালি বা হুমকি',
     'বিরক্তিকর মেসেজ',
+    'অন্য কোনো কারণ',
+  ];
+
+  static const businessReportReasons = [
+    'টাকা নিয়ে কাজ করেনি',
+    'খারাপ বা অর্ধেক কাজ করেছে',
+    'বলা দামের চেয়ে বেশি চেয়েছে',
+    'খারাপ ব্যবহার বা হুমকি',
+    'ভুয়া দোকান বা প্রতারণা',
     'অন্য কোনো কারণ',
   ];
 

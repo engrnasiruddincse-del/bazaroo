@@ -50,6 +50,7 @@ import '../../features/services/screens/services_screen.dart';
 import '../../features/services/screens/transport_screen.dart';
 import '../../features/shell/main_shell.dart';
 import '../../features/splash/splash_screen.dart';
+import '../../features/verify/verify_screen.dart';
 import '../../features/weather/weather_screen.dart';
 import '../../features/work/earnings_screen.dart';
 import '../../features/work/trip_screens.dart';
@@ -218,6 +219,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/business/:id',
         builder: (_, s) => BusinessScreen(businessId: s.pathParameters['id']!),
       ),
+      GoRoute(path: '/verify', builder: (_, _) => const VerifyScreen()),
       GoRoute(
         path: '/my-businesses',
         builder: (_, _) => const MyBusinessesScreen(),

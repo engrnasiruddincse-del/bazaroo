@@ -19,6 +19,8 @@ import '../../../core/widgets/segmented_tabs.dart';
 import '../../../data/models/location_info.dart';
 import '../../../data/models/product.dart';
 import '../../../data/models/spot.dart';
+import '../../../data/models/verification.dart';
+import '../../../data/repositories/repository_providers.dart';
 import '../../authentication/auth_controller.dart';
 import '../../authentication/require_login.dart';
 import '../../cart/cart_controller.dart';
@@ -49,27 +51,41 @@ Future<void> showReportSheet(
   required String title,
   required String name,
   List<String> reasons = AppConstants.reportReasons,
+  String targetType = 'product',
+  String targetId = '',
 }) {
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => _ReportSheet(title: title, name: name, reasons: reasons),
+    builder: (_) => _ReportSheet(
+        title: title,
+        name: name,
+        reasons: reasons,
+        targetType: targetType,
+        targetId: targetId),
   );
 }
 
-class _ReportSheet extends StatefulWidget {
-  const _ReportSheet(
-      {required this.title, required this.name, required this.reasons});
+class _ReportSheet extends ConsumerStatefulWidget {
+  const _ReportSheet({
+    required this.title,
+    required this.name,
+    required this.reasons,
+    required this.targetType,
+    required this.targetId,
+  });
   final String title;
   final String name;
   final List<String> reasons;
+  final String targetType;
+  final String targetId;
 
   @override
-  State<_ReportSheet> createState() => _ReportSheetState();
+  ConsumerState<_ReportSheet> createState() => _ReportSheetState();
 }
 
-class _ReportSheetState extends State<_ReportSheet> {
+class _ReportSheetState extends ConsumerState<_ReportSheet> {
   String? _reason;
   final _details = TextEditingController();
   bool _sending = false;
@@ -86,7 +102,21 @@ class _ReportSheetState extends State<_ReportSheet> {
       return;
     }
     setState(() => _sending = true);
-    await Future.delayed(const Duration(milliseconds: 700));
+    try {
+      await ref.read(reportRepositoryProvider).send(Report(
+            targetType: widget.targetType,
+            targetId: widget.targetId,
+            targetName: widget.name,
+            reason: _reason!,
+            details: _details.text.trim(),
+            createdAt: DateTime.now(),
+          ));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _sending = false);
+      showAppSnack(context, ErrorMapper.toBangla(e), kind: SnackKind.error);
+      return;
+    }
     if (!mounted) return;
     Navigator.pop(context);
     showAppSnack(context, 'রিপোর্ট পাঠানো হয়েছে। আমরা দ্রুত পর্যালোচনা করব।',

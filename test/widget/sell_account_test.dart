@@ -30,7 +30,7 @@ class _Picker extends ImagePickerService {
   String? draftDuringPick;
 
   @override
-  Future<String?> pickOne({bool camera = false}) async {
+  Future<String?> pickOne({bool camera = false, bool front = false}) async {
     pendingDuringPick = prefs.getBool(LocalStorage.kSellPhotoPending);
     draftDuringPick = prefs.getString(LocalStorage.kSellDraft);
     return '/new.jpg';

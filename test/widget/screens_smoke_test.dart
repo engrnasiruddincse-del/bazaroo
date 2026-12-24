@@ -26,6 +26,7 @@ const routes = [
   '/services/mudi', '/services/wood', '/business/b1', '/business/b6',
   '/my-businesses', '/edit-business/my1', '/business/my1', '/services/harvest', '/search?q=আলু', '/search?q=ধান কাটার লোক', '/business/b24', '/business/b21', '/add-business?category=harvest', '/add-business?category=homecake', '/new-post?type=need&text=ধান',
   '/add-business', '/add-business?category=mudi', '/bookings',
+  '/verify', '/business/b26', '/business/b27', '/services/paint', '/add-business?category=paint', '/edit-business/my1',
   '/bookings?tab=incoming', '/edit-profile', '/location-permission',
   '/register', '/forgot-password', '/otp?phone=01811111111&purpose=register',
   '/set-password?phone=01811111111&purpose=register', '/profile-setup',

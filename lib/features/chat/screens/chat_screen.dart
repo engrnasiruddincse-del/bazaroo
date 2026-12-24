@@ -189,6 +189,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     title: 'রিপোর্ট করুন',
                     name: conv.otherName,
                     reasons: AppConstants.personReportReasons,
+                    targetType: 'person',
+                    targetId: conv.otherUserId,
                   )
                 : _block(conv, !blocked),
             itemBuilder: (_) => [

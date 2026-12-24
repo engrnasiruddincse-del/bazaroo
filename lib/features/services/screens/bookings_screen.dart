@@ -7,6 +7,7 @@ import '../../../core/constants/commission.dart';
 import '../../../core/errors/app_failure.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/bn_format.dart';
+import '../../../core/utils/validators.dart';
 import '../../../core/widgets/reason_sheet.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/feedback.dart';
@@ -131,11 +132,58 @@ class _BookingCard extends ConsumerWidget {
     }
   }
 
+  Future<void> _run(BuildContext context, Future<void> Function() action,
+      [String? done]) async {
+    try {
+      await action();
+      if (done != null && context.mounted) {
+        showAppSnack(context, done, kind: SnackKind.success);
+      }
+    } catch (e) {
+      if (context.mounted) {
+        showAppSnack(context, ErrorMapper.toBangla(e), kind: SnackKind.error);
+      }
+    }
+  }
+
+  Future<void> _quote(BuildContext context, WidgetRef ref) async {
+    final sent = await showModalBottomSheet<(double, int, String)>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _QuoteSheet(booking: booking),
+    );
+    if (sent == null || !context.mounted) return;
+    await _run(
+        context,
+        () => ref.read(bookingsControllerProvider.notifier).sendQuote(booking,
+            amount: sent.$1, days: sent.$2, note: sent.$3),
+        'দাম পাঠানো হয়েছে');
+  }
+
+  Future<void> _decline(BuildContext context, WidgetRef ref) async {
+    final reason = await askCancelReason(
+      context,
+      title: 'দামে রাজি নন?',
+      note: 'কারণটি ${booking.businessName} দেখবে।',
+      reasons: const ['দাম বেশি মনে হয়েছে', 'সময় বেশি লাগবে', 'অন্য কাউকে দিয়ে করাব'],
+    );
+    if (reason == null || !context.mounted) return;
+    await _run(
+        context,
+        () => ref
+            .read(bookingsControllerProvider.notifier)
+            .setStatus(booking, BookingStatus.cancelled, cancelReason: reason));
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final b = booking;
     final t = Theme.of(context).textTheme;
     final next = b.status.next;
+    // A visit request moves on only once the price is agreed.
+    final waitsOnPrice = b.status == BookingStatus.accepted &&
+        (b.awaitsQuote || b.awaitsAnswer);
     return SurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -152,15 +200,42 @@ class _BookingCard extends ConsumerWidget {
           ),
           if (asOwner) Text(b.businessName, style: t.bodySmall),
           const SizedBox(height: 8),
+          if (b.quote && !b.quoteAgreed)
+            Text('এসে দেখে দাম বলার অনুরোধ', style: t.titleSmall),
           for (final l in b.lines)
-            Text('${l.name} × ${l.amount}'),
-          const SizedBox(height: 4),
-          Text('মোট ${Bn.currency(b.total)} • নগদ',
-              style: t.titleSmall?.copyWith(color: AppColors.primaryDark)),
-          if (asOwner && b.kind == BusinessKind.service)
+            Text(b.quoteAgreed ? l.name : '${l.name} × ${l.amount}'),
+          if (b.awaitsAnswer) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.secondaryLight,
+                borderRadius: BorderRadius.circular(Radii.md),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                      'দাম: ${Bn.currency(b.quoteAmount!)}${b.quoteDays > 0 ? ' • ${Bn.digits(b.quoteDays)} দিনে' : ''}',
+                      style: t.titleMedium),
+                  if (b.quoteNote.isNotEmpty) Text(b.quoteNote),
+                  if (asOwner)
+                    Text('গ্রাহকের উত্তরের অপেক্ষা', style: t.bodySmall),
+                ],
+              ),
+            ),
+          ],
+          if (b.total > 0) ...[
+            const SizedBox(height: 4),
+            Text('মোট ${Bn.currency(b.total)} • নগদ',
+                style: t.titleSmall?.copyWith(color: AppColors.primaryDark)),
+          ],
+          if (asOwner && b.kind == BusinessKind.service && b.total > 0)
             Text(
                 'আপনি পাবেন ${Bn.currency(PaidWork.service.earningsOn(b.total))} • বাজারু ${Bn.currency(PaidWork.service.commissionOn(b.total))}',
                 style: t.bodyMedium),
+          if (b.materials.label.isNotEmpty)
+            Text(b.materials.label, style: t.bodyMedium),
           if (b.needsMeals)
             Text(asOwner ? 'খাবার গ্রাহক দেবেন' : 'কাজের লোকের খাবার আপনি দেবেন',
                 style: t.bodyMedium),
@@ -176,16 +251,24 @@ class _BookingCard extends ConsumerWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                FilledButton(
-                  style: _compact,
-                  onPressed: () => _set(context, ref, next),
-                  child: Text(switch (next) {
-                    BookingStatus.accepted => 'গ্রহণ করুন',
-                    BookingStatus.inProgress =>
-                      b.kind == BusinessKind.shop ? 'ডেলিভারিতে পাঠান' : 'কাজ শুরু',
-                    _ => 'সম্পন্ন করুন',
-                  }),
-                ),
+                if (waitsOnPrice)
+                  FilledButton(
+                    style: _compact,
+                    onPressed: () => _quote(context, ref),
+                    child: Text(b.awaitsAnswer ? 'দাম বদলান' : 'দাম পাঠান'),
+                  )
+                else
+                  FilledButton(
+                    style: _compact,
+                    onPressed: () => _set(context, ref, next),
+                    child: Text(switch (next) {
+                      BookingStatus.accepted =>
+                        b.quote ? 'দেখতে যাব' : 'গ্রহণ করুন',
+                      BookingStatus.inProgress =>
+                        b.kind == BusinessKind.shop ? 'ডেলিভারিতে পাঠান' : 'কাজ শুরু',
+                      _ => 'সম্পন্ন করুন',
+                    }),
+                  ),
                 if (b.customerPhone.isNotEmpty)
                   OutlinedButton(
                     style: _compact,
@@ -203,7 +286,33 @@ class _BookingCard extends ConsumerWidget {
               ],
             ),
           ],
-          if (!asOwner && b.status.customerCanCancel)
+          if (!asOwner && b.awaitsAnswer && b.status.isOpen) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    style: _compact,
+                    onPressed: () => _run(
+                        context,
+                        () => ref
+                            .read(bookingsControllerProvider.notifier)
+                            .agreeQuote(b),
+                        'রাজি হয়েছেন, এখন কাজ শুরু হবে'),
+                    child: const Text('দামে রাজি'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    style: _compact,
+                    onPressed: () => _decline(context, ref),
+                    child: const Text('রাজি নই'),
+                  ),
+                ),
+              ],
+            ),
+          ] else if (!asOwner && b.status.customerCanCancel)
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
@@ -235,6 +344,22 @@ class _BookingCard extends ConsumerWidget {
               ],
             ),
           ],
+          if (!asOwner && !b.status.isOpen)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => showReportSheet(context,
+                    title: 'অভিযোগ করুন',
+                    name: b.businessName,
+                    reasons: AppConstants.businessReportReasons,
+                    targetType: 'booking',
+                    targetId: b.id),
+                icon: const Icon(Icons.flag_outlined,
+                    size: 18, color: AppColors.textMuted),
+                label: const Text('সমস্যা হয়েছে?',
+                    style: TextStyle(color: AppColors.textMuted)),
+              ),
+            ),
         ],
       ),
     );
@@ -243,4 +368,104 @@ class _BookingCard extends ConsumerWidget {
   static final _compact = ButtonStyle(
     minimumSize: WidgetStateProperty.all(const Size(64, 44)),
   );
+}
+
+/// The worker's price after seeing the job.
+class _QuoteSheet extends StatefulWidget {
+  const _QuoteSheet({required this.booking});
+  final Booking booking;
+
+  @override
+  State<_QuoteSheet> createState() => _QuoteSheetState();
+}
+
+class _QuoteSheetState extends State<_QuoteSheet> {
+  final _form = GlobalKey<FormState>();
+  late final _amount = TextEditingController(
+      text: widget.booking.quoteAmount == null
+          ? ''
+          : Bn.plain(widget.booking.quoteAmount!));
+  late final _days = TextEditingController(
+      text: widget.booking.quoteDays > 0
+          ? Bn.plain(widget.booking.quoteDays)
+          : '');
+  late final _note = TextEditingController(text: widget.booking.quoteNote);
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _days.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final amount = Bn.parseNumber(_amount.text) ?? 0;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Form(
+          key: _form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('দাম পাঠান', style: t.titleLarge),
+              Text(widget.booking.customerName, style: t.bodySmall),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _amount,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                inputFormatters: const [BnDigitsFormatter()],
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                    labelText: 'মোট দাম (টাকা)', prefixText: '৳ '),
+                validator: (v) => Validators.positiveNumber(v, 'দাম'),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _days,
+                keyboardType: TextInputType.number,
+                inputFormatters: const [BnDigitsFormatter()],
+                decoration:
+                    const InputDecoration(labelText: 'কত দিন লাগবে? (ঐচ্ছিক)'),
+                validator: (v) => v == null || v.trim().isEmpty
+                    ? null
+                    : Validators.positiveNumber(v, 'দিন'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _note,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                    labelText: 'কী কী কাজ (যেমন: ৩ রুম পুটিং ও রং, মালামাল সহ)'),
+              ),
+              if (amount > 0) ...[
+                const SizedBox(height: 10),
+                Text(
+                    'আপনি পাবেন ${Bn.currency(PaidWork.service.earningsOn(amount))} • বাজারু ${Bn.currency(PaidWork.service.commissionOn(amount))}',
+                    style: t.bodyMedium),
+              ],
+              const SizedBox(height: 16),
+              AppButton(
+                label: 'গ্রাহককে পাঠান',
+                icon: Icons.send_rounded,
+                onPressed: () {
+                  if (!_form.currentState!.validate()) return;
+                  Navigator.pop(context, (
+                    Bn.parseNumber(_amount.text)!,
+                    Bn.parseNumber(_days.text)?.toInt() ?? 0,
+                    _note.text.trim(),
+                  ));
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

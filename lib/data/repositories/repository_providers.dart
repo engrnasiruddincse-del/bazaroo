@@ -14,6 +14,7 @@ import 'interfaces/job_repository.dart';
 import 'interfaces/notification_repository.dart';
 import 'interfaces/order_repository.dart';
 import 'interfaces/product_repository.dart';
+import 'interfaces/safety_repository.dart';
 import 'interfaces/service_repository.dart';
 import 'location_repository.dart';
 import 'mock/demo_auth_repository.dart';
@@ -96,4 +97,12 @@ final jobRepositoryProvider = Provider<JobRepository>(
 
 final communityRepositoryProvider = Provider<CommunityRepository>(
   (ref) => MockCommunityRepository(ref.watch(localStorageProvider)),
+);
+
+final verificationRepositoryProvider = Provider<VerificationRepository>(
+  (ref) => MockVerificationRepository(ref.watch(localStorageProvider)),
+);
+
+final reportRepositoryProvider = Provider<ReportRepository>(
+  (ref) => MockReportRepository(ref.watch(localStorageProvider)),
 );
