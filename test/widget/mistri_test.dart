@@ -14,6 +14,7 @@ import 'package:bazaroo/features/services/screens/business_screen.dart';
 import 'package:bazaroo/features/services/services_controller.dart';
 import 'package:bazaroo/features/verify/verification_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -262,6 +263,7 @@ void main() {
     });
 
     test('is sent with three photos and then waits', () async {
+      FlutterSecureStorage.setMockInitialValues({});
       final c = await _container();
       final ctrl = c.read(verificationControllerProvider.notifier);
       await c.read(verificationControllerProvider.future);
@@ -282,6 +284,10 @@ void main() {
       );
       final v = c.read(verificationControllerProvider).requireValue;
       expect((v.status, v.maskedNid), (VerifyStatus.pending, '123••••890'));
+      // The number is kept encrypted, not with the other settings.
+      expect(
+          c.read(localStorageProvider).getJson(LocalStorage.kVerification),
+          isNot(contains('nidNumber')));
       // It is still there when the app opens again.
       expect(
         (await c.read(verificationRepositoryProvider).fetch()).status,

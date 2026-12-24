@@ -20,6 +20,7 @@ import '../../chat/chat_controller.dart';
 import '../../products/widgets/product_actions.dart';
 import '../../verify/verification_controller.dart';
 import '../services_controller.dart';
+import '../share_business.dart';
 import '../widgets/business_card.dart';
 
 /// Details, price list and booking / ordering for one business.
@@ -150,6 +151,11 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
       appBar: AppBar(
         title: Text(b.name),
         actions: [
+          IconButton(
+            tooltip: 'শেয়ার করুন',
+            icon: const Icon(Icons.share_outlined),
+            onPressed: () => shareBusiness(context, b, cat),
+          ),
           if (!mine)
             IconButton(
               tooltip: 'অভিযোগ করুন',
@@ -209,9 +215,11 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
                       label: switch ((b.isShop, b.homeService)) {
                         (true, true) => 'হোম ডেলিভারি',
                         (true, false) => 'দোকান থেকে নিতে হবে',
-                        (false, true) => cat?.byDay ?? false
-                            ? 'কাজের জায়গায় যায়'
-                            : 'বাসায় এসে সেবা দেয়',
+                        (false, true) => cat?.group == transportGroup
+                            ? 'ডাকলে আসে'
+                            : cat?.byDay ?? false
+                                ? 'কাজের জায়গায় যায়'
+                                : 'বাসায় এসে সেবা দেয়',
                         (false, false) => 'দোকানে যেতে হবে',
                       },
                       color: AppColors.primary,
@@ -331,6 +339,12 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
               onPressed: () => context.push('/bookings?tab=incoming'),
               icon: const Icon(Icons.event_note_rounded),
               label: const Text('গ্রাহকের অনুরোধ দেখুন'),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () => shareBusiness(context, b, cat),
+              icon: const Icon(Icons.share_rounded),
+              label: const Text('নিজের পাতা শেয়ার করুন (WhatsApp, Facebook)'),
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(

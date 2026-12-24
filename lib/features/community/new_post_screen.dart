@@ -6,6 +6,7 @@ import '../../core/errors/app_failure.dart';
 import '../../core/services/image_picker_service.dart';
 import '../../core/utils/bn_format.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/leave_guard.dart';
 import '../../core/widgets/app_image.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/feedback.dart';
@@ -33,6 +34,13 @@ class _NewPostScreenState extends ConsumerState<NewPostScreen> {
   late final _text = TextEditingController(text: widget.text);
   late PostType _type = widget.type;
   String _image = '';
+
+  /// Typed text, a photo or a linked product would be lost on leaving.
+  bool _changed() =>
+      !_sending &&
+      (_text.text.trim() != widget.text.trim() ||
+          _image.isNotEmpty ||
+          _productId != null);
   String? _productId;
   bool _sending = false;
 
@@ -84,7 +92,9 @@ class _NewPostScreenState extends ConsumerState<NewPostScreen> {
   @override
   Widget build(BuildContext context) {
     final mine = ref.watch(myProductsProvider).where((p) => p.isActive);
-    return Scaffold(
+    return LeaveGuard(
+      changed: _changed,
+      child: Scaffold(
       appBar: AppBar(title: const Text('নতুন পোস্ট')),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -197,6 +207,7 @@ class _NewPostScreenState extends ConsumerState<NewPostScreen> {
           ),
         ],
       ),
+    ),
     );
   }
 }

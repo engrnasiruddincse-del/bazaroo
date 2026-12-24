@@ -1,3 +1,4 @@
+import '../../core/utils/banglish.dart';
 import '../../core/utils/bn_format.dart';
 import '../../data/models/location_info.dart';
 import '../../data/models/service.dart';
@@ -17,7 +18,7 @@ Set<String> _words(String s) => Bn.normalize(s.toLowerCase())
 final _around = _words('লোক লাগবে দরকার চাই খুঁজছি আছে একজন জন ও');
 
 Set<String> _wanted(String query) {
-  final all = _words(query);
+  final all = _words(toBanglaQuery(query));
   final left = all.difference(_around);
   return left.isEmpty ? all : left;
 }

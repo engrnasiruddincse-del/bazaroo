@@ -1,3 +1,6 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import '../../../core/errors/app_failure.dart';
 import '../../../core/storage/local_storage.dart';
 import '../../mock_data/mock_activity.dart';
 import '../../models/app_notification.dart';
@@ -57,16 +60,24 @@ class MockNotificationRepository implements NotificationRepository {
 }
 
 /// Keeps the request on the phone. Without staff to answer it stays pending.
+/// The NID number goes to encrypted storage; the rest to the app's settings.
 class MockVerificationRepository implements VerificationRepository {
-  MockVerificationRepository(this._storage);
+  MockVerificationRepository(this._storage, [FlutterSecureStorage? secure])
+      : _secure = secure ?? const FlutterSecureStorage();
   final LocalStorage _storage;
+  final FlutterSecureStorage _secure;
+  static const _kNid = 'nid_number';
 
   @override
   Future<Verification> fetch() async {
     final raw = _storage.getJson(LocalStorage.kVerification);
-    return raw is Map
-        ? Verification.fromJson(Map<String, dynamic>.from(raw))
-        : const Verification();
+    if (raw is! Map) return const Verification();
+    String? nid;
+    try {
+      nid = await _secure.read(key: _kNid);
+    } catch (_) {}
+    return Verification.fromJson(
+        {...Map<String, dynamic>.from(raw), 'nidNumber': ?nid});
   }
 
   @override
@@ -85,7 +96,13 @@ class MockVerificationRepository implements VerificationRepository {
       selfie: selfie,
       submittedAt: DateTime.now(),
     );
-    await _storage.setJson(LocalStorage.kVerification, v.toJson());
+    try {
+      await _secure.write(key: _kNid, value: nidNumber);
+    } catch (_) {
+      throw const AppFailure('এনআইডি নম্বর ফোনে রাখা যায়নি। আবার চেষ্টা করুন।');
+    }
+    await _storage.setJson(
+        LocalStorage.kVerification, v.toJson()..remove('nidNumber'));
     return v;
   }
 }

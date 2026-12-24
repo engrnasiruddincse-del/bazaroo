@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/utils/bn_format.dart';
 
+/// The group of vehicles for hire: no home visit, priced by trip or day.
+const transportGroup = 'পরিবহন';
+
 /// `service` is booked for a date and time; `shop` is ordered from with a cart.
 enum BusinessKind { service, shop }
 

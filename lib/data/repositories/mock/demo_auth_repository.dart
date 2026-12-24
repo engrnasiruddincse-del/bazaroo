@@ -185,6 +185,8 @@ class DemoAuthRepository implements AuthRepository {
     final user = await _confirm(password);
     try {
       await _secure.delete(key: 'pwd_${user.phone}');
+      // The NID check goes with the account (see MockVerificationRepository).
+      await _secure.delete(key: 'nid_number');
     } catch (_) {
       throw const AppFailure('অ্যাকাউন্ট মুছে ফেলা যায়নি। আবার চেষ্টা করুন।');
     }

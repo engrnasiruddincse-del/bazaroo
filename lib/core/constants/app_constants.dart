@@ -7,7 +7,7 @@ class AppConstants {
   static const taglineBn = 'আপনার পণ্য, সবার বাজার।';
   static const taglineEn = 'Buy Local. Sell Anywhere.';
   /// Same as `version` in pubspec.yaml; a test keeps the two equal.
-  static const appVersion = '1.12.0';
+  static const appVersion = '1.13.0';
 
   /// Where friends get the app.
   static const downloadLink =

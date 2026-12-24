@@ -8,6 +8,7 @@ import '../../core/utils/bn_format.dart';
 import '../../core/widgets/app_image.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/feedback.dart';
+import '../../core/widgets/leave_guard.dart';
 import '../../core/widgets/states.dart';
 import '../../data/models/verification.dart';
 import 'verification_controller.dart';
@@ -153,108 +154,119 @@ class _VerifyFormState extends ConsumerState<_VerifyForm> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return Form(
-      key: _form,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (widget.rejected case final r?) ...[
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.error.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(Radii.lg),
-              ),
-              child: Text(
-                'আগের বার যাচাই হয়নি।${r.note.isEmpty ? '' : ' কারণ: ${r.note}'} আবার পাঠান।',
-                style: t.bodyMedium,
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-          Text('যাচাই করা দোকান ও মিস্ত্রি বেশি কাজ পান', style: t.titleMedium),
-          const SizedBox(height: 4),
-          Text(
-            'জাতীয় পরিচয়পত্রের দুই পাশের ছবি আর আপনার নিজের একটি ছবি দিন। বাজারুর লোক মিলিয়ে দেখে "যাচাই করা" চিহ্ন দেবেন।',
-            style: t.bodyMedium,
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _nid,
-            keyboardType: TextInputType.number,
-            inputFormatters: const [BnDigitsFormatter()],
-            decoration: const InputDecoration(
-              labelText: 'জাতীয় পরিচয়পত্রের নম্বর',
-              prefixIcon: Icon(Icons.badge_outlined),
-            ),
-            validator: (v) => nidError(cleanNid(v ?? '')),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: _Slot(
-                  label: 'কার্ডের সামনে',
-                  icon: Icons.credit_card_rounded,
-                  path: _front,
-                  onTap: () async {
-                    final p = await _pick(selfie: false);
-                    if (p != null && mounted) setState(() => _front = p);
-                  },
+    return LeaveGuard(
+      changed: () =>
+          !_sending &&
+          (_nid.text.trim().isNotEmpty ||
+              _front != null ||
+              _back != null ||
+              _selfie != null),
+      child: Form(
+        key: _form,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (widget.rejected case final r?) ...[
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.error.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(Radii.lg),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _Slot(
-                  label: 'কার্ডের পেছনে',
-                  icon: Icons.flip_rounded,
-                  path: _back,
-                  onTap: () async {
-                    final p = await _pick(selfie: false);
-                    if (p != null && mounted) setState(() => _back = p);
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _Slot(
-                  label: 'আপনার ছবি',
-                  icon: Icons.face_rounded,
-                  path: _selfie,
-                  onTap: () async {
-                    final p = await _pick(selfie: true);
-                    if (p != null && mounted) setState(() => _selfie = p);
-                  },
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(
-                Icons.lock_outline_rounded,
-                size: 18,
-                color: AppColors.textMuted,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
                 child: Text(
-                  'আপনার কার্ড শুধু যাচাইয়ের কাজে লাগবে। গ্রাহক বা অন্য কেউ দেখবেন না।',
-                  style: t.bodySmall,
+                  'আগের বার যাচাই হয়নি।${r.note.isEmpty ? '' : ' কারণ: ${r.note}'} আবার পাঠান।',
+                  style: t.bodyMedium,
                 ),
               ),
+              const SizedBox(height: 12),
             ],
-          ),
-          const SizedBox(height: 20),
-          AppButton(
-            label: 'যাচাইয়ের জন্য পাঠান',
-            icon: Icons.verified_user_rounded,
-            loading: _sending,
-            onPressed: _send,
-          ),
-        ],
+            Text(
+              'যাচাই করা দোকান ও মিস্ত্রি বেশি কাজ পান',
+              style: t.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'জাতীয় পরিচয়পত্রের দুই পাশের ছবি আর আপনার নিজের একটি ছবি দিন। বাজারুর লোক মিলিয়ে দেখে "যাচাই করা" চিহ্ন দেবেন।',
+              style: t.bodyMedium,
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _nid,
+              keyboardType: TextInputType.number,
+              inputFormatters: const [BnDigitsFormatter()],
+              decoration: const InputDecoration(
+                labelText: 'জাতীয় পরিচয়পত্রের নম্বর',
+                prefixIcon: Icon(Icons.badge_outlined),
+              ),
+              validator: (v) => nidError(cleanNid(v ?? '')),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: _Slot(
+                    label: 'কার্ডের সামনে',
+                    icon: Icons.credit_card_rounded,
+                    path: _front,
+                    onTap: () async {
+                      final p = await _pick(selfie: false);
+                      if (p != null && mounted) setState(() => _front = p);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _Slot(
+                    label: 'কার্ডের পেছনে',
+                    icon: Icons.flip_rounded,
+                    path: _back,
+                    onTap: () async {
+                      final p = await _pick(selfie: false);
+                      if (p != null && mounted) setState(() => _back = p);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _Slot(
+                    label: 'আপনার ছবি',
+                    icon: Icons.face_rounded,
+                    path: _selfie,
+                    onTap: () async {
+                      final p = await _pick(selfie: true);
+                      if (p != null && mounted) setState(() => _selfie = p);
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.lock_outline_rounded,
+                  size: 18,
+                  color: AppColors.textMuted,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'আপনার কার্ড শুধু যাচাইয়ের কাজে লাগবে। গ্রাহক বা অন্য কেউ দেখবেন না।',
+                    style: t.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            AppButton(
+              label: 'যাচাইয়ের জন্য পাঠান',
+              icon: Icons.verified_user_rounded,
+              loading: _sending,
+              onPressed: _send,
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -19,8 +19,11 @@ String productMessage(Product p) => [
     ].join('\n');
 
 /// Opens the phone's share sheet: WhatsApp, Facebook, SMS and so on.
-Future<void> shareProduct(BuildContext context, Product p) async {
-  final text = productMessage(p);
+Future<void> shareProduct(BuildContext context, Product p) =>
+    shareText(context, productMessage(p));
+
+/// Shares [text]; copies it when the phone cannot share.
+Future<void> shareText(BuildContext context, String text) async {
   try {
     await SharePlus.instance.share(ShareParams(text: text));
   } catch (_) {

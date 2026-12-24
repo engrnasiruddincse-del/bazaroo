@@ -9,6 +9,7 @@ import '../../../core/utils/bn_format.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/feedback.dart';
+import '../../../core/widgets/leave_guard.dart';
 import '../../../core/widgets/states.dart';
 import '../../../core/widgets/voice_input.dart';
 import '../../../data/models/location_info.dart';
@@ -108,6 +109,23 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
   /// Chosen here; otherwise the saved place, or the app's place when new.
   LocationInfo? _place;
   bool _saving = false;
+
+  /// The form as it opened, to tell whether anything was changed.
+  late final String _start;
+
+  @override
+  void initState() {
+    super.initState();
+    _start = _snapshot();
+  }
+
+  String _snapshot() => [
+        _name.text, _phone.text, _about.text, _hours.text, _fee.text,
+        _team.text, _categoryId, _homeService, _needsMeals, _leadDays,
+        _materials, _quoteVisit, _place?.shortLabel, ..._photos,
+        ..._workPhotos,
+        for (final l in _lines) '${l.name.text}|${l.price.text}|${l.unit.text}',
+      ].join('\n');
 
   @override
   void dispose() {
@@ -270,6 +288,7 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
         ref.watch(serviceCategoriesProvider).asData?.value ?? const [];
     final cat = cats.where((c) => c.id == _categoryId).firstOrNull;
     final isShop = cat?.kind == BusinessKind.shop;
+    final transport = cat?.group == transportGroup;
     final appPlace = ref.watch(locationControllerProvider).location;
     final placeLabel = _place?.shortLabel ??
         (_old == null ? appPlace?.shortLabel : _old.locationLabel);
@@ -282,7 +301,9 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
     final t = Theme.of(context).textTheme;
     const gap = SizedBox(height: 12);
 
-    return Scaffold(
+    return LeaveGuard(
+      changed: () => !_saving && _snapshot() != _start,
+      child: Scaffold(
       appBar: AppBar(title: Text(
               _old == null ? 'সেবা বা দোকান যোগ করুন' : 'দাম ও তথ্য বদলান')),
       body: Form(
@@ -292,7 +313,16 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('ছবি (ঐচ্ছিক)', style: t.titleMedium),
+              Text(
+                  isShop
+                      ? 'দোকানের ছবি (ঐচ্ছিক)'
+                      : transport
+                          ? 'গাড়ির ছবি (ঐচ্ছিক)'
+                          : 'আপনার বা দোকানের ছবি (ঐচ্ছিক)',
+                  style: t.titleMedium),
+              Text(
+                  'এই ছবি সব গ্রাহক দেখবেন। এনআইডি বা কোনো কাগজের ছবি এখানে দেবেন না।',
+                  style: t.bodySmall),
               const SizedBox(height: 8),
               ImagePickerGrid(
                 images: _photos,
@@ -361,9 +391,11 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
                 title:
                     Text(isShop
                         ? 'হোম ডেলিভারি দিই'
-                        : cat?.byDay ?? false
-                            ? 'কাজের জায়গায় যাই'
-                            : 'গ্রাহকের বাসায় যাই'),
+                        : transport
+                            ? 'ডাকলে যাত্রী বা মালের কাছে যাই'
+                            : cat?.byDay ?? false
+                                ? 'কাজের জায়গায় যাই'
+                                : 'গ্রাহকের বাসায় যাই'),
               ),
               if (isShop && _homeService)
                 TextFormField(
@@ -444,8 +476,12 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
               ],
               if (cat != null && !isShop) ...[
                 const SizedBox(height: 18),
-                Text('আগের কাজের ছবি (ঐচ্ছিক)', style: t.titleMedium),
-                Text('ভালো কাজের ছবি দেখলে গ্রাহক বেশি ভরসা পান',
+                Text(transport ? 'গাড়ির আরও ছবি (ঐচ্ছিক)' : 'আগের কাজের ছবি (ঐচ্ছিক)',
+                    style: t.titleMedium),
+                Text(
+                    transport
+                        ? 'ভেতর ও বাইরের ছবি দেখলে যাত্রী বেশি ভরসা পান'
+                        : 'ভালো কাজের ছবি দেখলে গ্রাহক বেশি ভরসা পান',
                     style: t.bodySmall),
                 const SizedBox(height: 8),
                 ImagePickerGrid(
@@ -562,6 +598,7 @@ class _AddBusinessScreenState extends ConsumerState<AddBusinessScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }

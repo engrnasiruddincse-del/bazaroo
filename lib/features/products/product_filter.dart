@@ -1,3 +1,4 @@
+import '../../core/utils/banglish.dart';
 import '../../core/utils/bn_format.dart';
 import '../../data/models/category.dart';
 import '../../data/models/location_info.dart';
@@ -75,7 +76,7 @@ class ProductFilter {
 String _norm(String s) => Bn.normalize(s.toLowerCase()).trim();
 
 bool matchesQuery(Product p, String query, List<Category> categories) {
-  final q = _norm(query);
+  final q = _norm(toBanglaQuery(query));
   if (q.isEmpty) return true;
   final category = categories
       .where((c) => c.id == p.categoryId)
@@ -98,7 +99,7 @@ bool matchesQuery(Product p, String query, List<Category> categories) {
 /// How well [p] fits [query]: 0 the name has every word, 1 its kind does,
 /// 2 only the description, seller or place does.
 int matchRank(Product p, String query, List<Category> categories) {
-  final words = _norm(query).split(RegExp(r'\s+'));
+  final words = _norm(toBanglaQuery(query)).split(RegExp(r'\s+'));
   final name = _norm(p.name);
   if (words.every(name.contains)) return 0;
   final category =

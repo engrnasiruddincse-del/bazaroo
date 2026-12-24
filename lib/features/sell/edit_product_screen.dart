@@ -10,6 +10,7 @@ import '../../core/services/location_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/bn_format.dart';
 import '../../core/utils/validators.dart';
+import '../../core/widgets/leave_guard.dart';
 import '../../core/widgets/category_visuals.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/feedback.dart';
@@ -61,6 +62,16 @@ class _EditProductScreenState extends ConsumerState<EditProductScreen> {
 
   Product? _editing;
 
+  /// The form right after it was filled, to tell whether anything changed.
+  String? _start;
+
+  String _snapshot() => [
+        _name.text, _description.text, _price.text, _quantity.text,
+        _customUnit.text, _area.text, _phone.text, _categoryId, _subcategory,
+        _unit, _division, _district, _upazila, _union, _lat, _lng, _gps,
+        ..._images,
+      ].join('\n');
+
   @override
   void initState() {
     super.initState();
@@ -102,6 +113,7 @@ class _EditProductScreenState extends ConsumerState<EditProductScreen> {
     _lat = p.latitude;
     _lng = p.longitude;
     _gps = !p.isApproximateLocation;
+    _start = _snapshot();
     setState(() => _formVersion++);
   }
 
@@ -280,7 +292,9 @@ class _EditProductScreenState extends ConsumerState<EditProductScreen> {
       }
     }
 
-    return Scaffold(
+    return LeaveGuard(
+      changed: () => _start != null && !_saving && _snapshot() != _start,
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('পণ্য সম্পাদনা করুন'),
       ),
@@ -618,6 +632,7 @@ class _EditProductScreenState extends ConsumerState<EditProductScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 }

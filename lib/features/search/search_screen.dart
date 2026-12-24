@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/services/speech_input.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/banglish.dart';
 import '../../core/utils/bn_format.dart';
 import '../../core/widgets/category_visuals.dart';
 import '../../core/widgets/states.dart';
@@ -169,8 +170,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               filter: _filter,
               from: location);
           final found = results.length + shops.length;
+          final asBangla = toBanglaQuery(query.trim());
           return CustomScrollView(
             slivers: [
+              if (asBangla != query.trim())
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+                    child: Text('"${query.trim()}" লিখেছেন, "$asBangla" খুঁজছি',
+                        style: Theme.of(context).textTheme.bodyMedium),
+                  ),
+                ),
               if (services.isNotEmpty)
                 SliverList.list(children: [
                   for (final c in services)
